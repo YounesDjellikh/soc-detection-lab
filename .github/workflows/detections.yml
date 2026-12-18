@@ -1,0 +1,86 @@
+name: Detections CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sigma:
+    name: Validate Sigma rules and convert to Splunk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
+
+      - name: Install Sigma tooling
+        run: pip install -r requirements-ci.txt
+
+      - name: YAML lint
+        run: yamllint -c .yamllint.yml detections/sigma pipelines
+
+      - name: Sigma check (syntax, ATT&CK tags, best practices)
+        run: sigma check --fail-on-error --fail-on-issues detections/sigma
+
+      - name: Repository checks (metadata, .spl pairing, unique ids)
+        run: python scripts/check_detections.py
+
+      - name: ATT&CK Navigator layer is up to date
+        run: python scripts/build_navigator_layer.py --check
+
+      - name: Convert Sigma to Splunk SPL
+        run: scripts/convert_sigma.sh sigma
+
+      - name: Show converted searches
+        run: |
+          {
+            echo "## Sigma -> Splunk conversion"
+            echo
+            for f in build/splunk/*.spl; do
+              [ "$(basename "$f")" = "ALL.spl" ] && continue
+              echo "<details><summary>$(basename "$f")</summary>"
+              echo
+              echo '```'
+              cat "$f"
+              echo '```'
+              echo "</details>"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: splunk-searches-from-sigma
+          path: build/splunk/
+          if-no-files-found: error
+
+  scripts:
+    name: Lint setup scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: ShellCheck
+        run: shellcheck setup/splunk01/*.sh setup/kali/*.sh scripts/*.sh
+
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          $results = Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error,Warning `
+            -ExcludeRule PSAvoidUsingWriteHost, PSAvoidUsingInvokeExpression, PSUseShouldProcessForStateChangingFunctions
+          $results | Format-Table -AutoSize
+          if ($results | Where-Object Severity -eq 'Error') { throw 'PSScriptAnalyzer found errors' }
+
+      - name: Dashboard XML is well formed
+        run: |
+          for f in dashboards/*.xml; do python3 -c "import sys, xml.dom.minidom; xml.dom.minidom.parse(sys.argv[1])" "$f" && echo "ok $f"; done

@@ -1,0 +1,12 @@
+# Lab-only wordlist. Put the password you chose for 'labuser' on the LAST line
+# (after the wrong guesses) so the run produces failures followed by one success.
+# Never use a real password anywhere in this lab.
+123456
+password
+Password1
+Welcome1
+Summer2026
+Winter2026!
+Qwerty123
+letmein
+LabUser2026!

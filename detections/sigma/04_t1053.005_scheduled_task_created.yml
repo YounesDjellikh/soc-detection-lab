@@ -1,0 +1,32 @@
+title: Scheduled Task Created With schtasks.exe
+id: 5eca9771-fce2-401d-bdba-a787cbdef777
+status: test
+description: |
+  schtasks.exe used to create a task. Combine with event 4698 (task registered) in
+  detections/splunk/04_t1053.005_scheduled_task_created.spl for the full picture.
+  Test: Invoke-AtomicTest T1053.005 -TestNames "Scheduled task Local"
+references:
+  - https://attack.mitre.org/techniques/T1053/005/
+author: Younes Djellikh
+date: 2026-12-18
+tags:
+  - attack.execution
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1053.005
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection_img:
+    - Image|endswith: '\schtasks.exe'
+    - OriginalFileName: 'schtasks.exe'
+  selection_create:
+    CommandLine|windash|contains: ' -create '
+  # No SYSTEM filter on purpose: remote execution tools (smbexec, PsExec, netexec -x)
+  # run schtasks as SYSTEM, which is exactly the attacker case in incident-001.
+  condition: all of selection_*
+falsepositives:
+  - Software installers and updaters that register their own tasks
+  - Administrators creating maintenance tasks
+level: medium

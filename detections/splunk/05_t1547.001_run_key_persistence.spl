@@ -1,0 +1,20 @@
+```
+Name:            Registry Run / RunOnce key persistence
+ATT&CK:          T1547.001 Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder
+Data source:     index=sysmon Sysmon 13 (registry value set)
+Logic:           Any value written under ...\CurrentVersion\Run, RunOnce, WOW6432Node Run or
+                 Policies\Explorer\Run. Marks it suspicious when the value points at a user-writable
+                 folder or a script host.
+False positives: legitimate auto-start software (Teams, OneDrive, vendor tray apps).
+Test:            Invoke-AtomicTest T1547.001 -TestNames "Reg Key Run"
+Sigma:           detections/sigma/05_t1547.001_run_key_persistence.yml
+```
+index=sysmon source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=13
+    (TargetObject="*\\CurrentVersion\\Run\\*" OR TargetObject="*\\CurrentVersion\\RunOnce\\*" OR TargetObject="*\\Policies\\Explorer\\Run\\*")
+    NOT Details="(Empty)"
+    NOT Image IN ("*\\MsMpEng.exe", "*\\OneDriveSetup.exe", "*\\OneDrive.exe")
+| rex field=TargetObject "(?i)\\\\(?<run_key>Run|RunOnce)\\\\(?<value_name>[^\\\\]+)$"
+| eval hive=case(like(TargetObject, "HKLM%"), "HKLM (all users)", like(TargetObject, "HKU%") OR like(TargetObject, "HKCU%"), "HKCU (one user)", true(), "other")
+| eval suspicious=if(match(Details, "(?i)(\\\\users\\\\|\\\\temp\\\\|\\\\appdata\\\\|\\\\programdata\\\\|\\\\public\\\\|powershell|cmd\.exe|mshta|rundll32|regsvr32|wscript|cscript|http)"), "yes", "no")
+| table _time Computer User Image hive run_key value_name Details suspicious
+| sort - _time

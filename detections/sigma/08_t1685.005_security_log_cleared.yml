@@ -1,0 +1,25 @@
+title: Windows Security Log Cleared
+id: e5ad930e-9f1c-4d5e-ae5a-d78cadde5b9c
+status: test
+description: |
+  The Security event log was cleared (1102). Attackers clear logs to remove evidence;
+  the events already forwarded to Splunk survive, which is why central logging matters.
+  ATT&CK v20 moved "Clear Windows Event Logs" from T1070.001 to T1685.005.
+  Test: Invoke-AtomicTest T1685.005 -TestNames "Clear Logs" -InputArgs @{log_name="Security"}
+references:
+  - https://attack.mitre.org/techniques/T1685/005/
+author: Younes Djellikh
+date: 2026-12-18
+tags:
+  - attack.defense-impairment
+  - attack.t1685.005
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 1102
+  condition: selection
+falsepositives:
+  - Administrators clearing a lab or test machine on purpose
+level: high

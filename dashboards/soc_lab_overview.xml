@@ -1,0 +1,239 @@
+<form version="1.1" theme="dark">
+  <label>SOC Lab - Detection Overview</label>
+  <description>win11-victim telemetry (Security, System, PowerShell, Sysmon) and the lab detections. Indexes: wineventlog, sysmon.</description>
+  <fieldset submitButton="false" autoRun="true">
+    <input type="time" token="tr" searchWhenChanged="true">
+      <label>Time range</label>
+      <default>
+        <earliest>-24h@h</earliest>
+        <latest>now</latest>
+      </default>
+    </input>
+    <input type="text" token="host_tok" searchWhenChanged="true">
+      <label>Host</label>
+      <default>*</default>
+    </input>
+  </fieldset>
+
+  <!-- ===================== headline numbers ===================== -->
+  <row>
+    <panel>
+      <single>
+        <title>Failed logons (4625)</title>
+        <search>
+          <query><![CDATA[index=wineventlog source="XmlWinEventLog:Security" EventCode=4625 host="$host_tok$" | stats count]]></query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x53a051","0xf8be34","0xdc4e41"]</option>
+        <option name="rangeValues">[4,20]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Accounts created / added to admins</title>
+        <search>
+          <query><![CDATA[index=wineventlog source="XmlWinEventLog:Security" host="$host_tok$" (EventCode=4720 OR (EventCode=4732 TargetSid="S-1-5-32-544")) | stats count]]></query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>LSASS access alerts</title>
+        <search>
+          <query><![CDATA[index=sysmon EventCode=10 TargetImage="*\\lsass.exe" host="$host_tok$" GrantedAccess IN ("0x1010","0x1410","0x1438","0x143a","0x1f0fff","0x1f1fff","0x1f2fff","0x1f3fff","0x1fffff") NOT SourceImage IN ("C:\\Windows\\System32\\wininit.exe","C:\\Windows\\System32\\csrss.exe","C:\\Windows\\System32\\svchost.exe","C:\\Windows\\System32\\lsm.exe","C:\\Windows\\System32\\services.exe","C:\\Windows\\System32\\wbem\\WmiPrvSE.exe","C:\\Windows\\System32\\MRT.exe","C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\*\\MsMpEng.exe") | stats count]]></query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+    <panel>
+      <single>
+        <title>Event logs cleared</title>
+        <search>
+          <query><![CDATA[index=wineventlog host="$host_tok$" ((source="XmlWinEventLog:Security" EventCode=1102) OR (source="XmlWinEventLog:System" EventCode=104)) | stats count]]></query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="colorMode">block</option>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+  </row>
+
+  <!-- ===================== authentication ===================== -->
+  <row>
+    <panel>
+      <chart>
+        <title>Failed logons over time by source IP (T1110)</title>
+        <search>
+          <query><![CDATA[index=wineventlog source="XmlWinEventLog:Security" EventCode=4625 host="$host_tok$" | eval src=coalesce(nullif(IpAddress,"-"), "local") | timechart span=5m count by src limit=10]]></query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="charting.chart">column</option>
+        <option name="charting.chart.stackMode">stacked</option>
+        <option name="charting.axisTitleY.text">failed logons</option>
+      </chart>
+    </panel>
+    <panel>
+      <table>
+        <title>Brute force sources (5+ failures in 5 min) and whether they then got in</title>
+        <search>
+          <query><![CDATA[index=wineventlog source="XmlWinEventLog:Security" EventCode IN (4625, 4624) LogonType IN (3, 10) host="$host_tok$" NOT IpAddress IN ("-", "127.0.0.1", "::1")
+| bin _time span=5m
+| stats count(eval(EventCode=4625)) AS failed count(eval(EventCode=4624)) AS success values(TargetUserName) AS users BY _time IpAddress
+| where failed >= 5
+| eval result=if(success>0, "LOGGED IN", "blocked")
+| sort - _time]]></query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <format type="color" field="result">
+          <colorPalette type="map">{"LOGGED IN":#DC4E41,"blocked":#F8BE34}</colorPalette>
+        </format>
+      </table>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <table>
+        <title>New accounts and admin group changes (T1136.001)</title>
+        <search>
+          <query><![CDATA[index=wineventlog source="XmlWinEventLog:Security" EventCode IN (4720, 4732, 4726, 4733) host="$host_tok$"
+| eval action=case(EventCode=4720, "account created", EventCode=4726, "account deleted", EventCode=4732, "added to " . TargetUserName, EventCode=4733, "removed from " . TargetUserName)
+| eval account=if(EventCode IN (4720, 4726), TargetUserName, coalesce(nullif(MemberName, "-"), MemberSid))
+| table _time host SubjectUserName action account
+| sort - _time]]></query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+      </table>
+    </panel>
+  </row>
+
+  <!-- ===================== execution ===================== -->
+  <row>
+    <panel>
+      <table>
+        <title>Suspicious PowerShell: encoded commands and decode-and-run script blocks (T1059.001)</title>
+        <search>
+          <query><![CDATA[(index=sysmon EventCode=1 host="$host_tok$" (Image="*\\powershell.exe" OR Image="*\\pwsh.exe") (CommandLine="* -e *" OR CommandLine="* -enc*" OR CommandLine="* -ec *" OR CommandLine="* -encodedcommand *" OR CommandLine="* /e *" OR CommandLine="* /enc*"))
+OR (index=wineventlog source="XmlWinEventLog:Microsoft-Windows-PowerShell/Operational" EventCode=4104 host="$host_tok$" (ScriptBlockText="*FromBase64String*" OR ScriptBlockText="*-f 'x'*" OR ScriptBlockText="*gcm ('ie*") (ScriptBlockText="*IEX*" OR ScriptBlockText="*Invoke-Expression*" OR ScriptBlockText="*ie{0}*" OR ScriptBlockText="*.Invoke(*"))
+| eval what=if(EventCode=1, "encoded command line", "suspicious script block")
+| eval detail=substr(coalesce(CommandLine, ScriptBlockText), 1, 300)
+| table _time host what User ParentImage detail
+| sort - _time]]></query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="wrap">true</option>
+      </table>
+    </panel>
+  </row>
+
+  <!-- ===================== persistence ===================== -->
+  <row>
+    <panel>
+      <table>
+        <title>Persistence: scheduled tasks, Run keys, new services (T1053.005, T1547.001, T1543.003)</title>
+        <search>
+          <query><![CDATA[(index=wineventlog source="XmlWinEventLog:Security" EventCode=4698 host="$host_tok$" NOT TaskName="\\Microsoft\\*")
+OR (index=wineventlog source="XmlWinEventLog:System" EventCode=7045 host="$host_tok$")
+OR (index=sysmon EventCode=13 host="$host_tok$" (TargetObject="*\\CurrentVersion\\Run\\*" OR TargetObject="*\\CurrentVersion\\RunOnce\\*") NOT Details="(Empty)")
+| eval mechanism=case(EventCode=4698, "scheduled task", EventCode=7045, "service", EventCode=13, "Run key")
+| eval name=coalesce(TaskName, ServiceName, TargetObject)
+| rex field=TaskContent "(?s)(?:<|&lt;)Command(?:>|&gt;)(?<task_cmd>[^<&]+)"
+| eval runs=coalesce(task_cmd, ImagePath, Details)
+| table _time host mechanism name runs
+| sort - _time]]></query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="wrap">true</option>
+      </table>
+    </panel>
+  </row>
+
+  <!-- ===================== credential access ===================== -->
+  <row>
+    <panel>
+      <table>
+        <title>LSASS access and dumping (T1003.001)</title>
+        <search>
+          <query><![CDATA[index=sysmon host="$host_tok$" ((EventCode=10 TargetImage="*\\lsass.exe" GrantedAccess IN ("0x1010","0x1410","0x1438","0x143a","0x1f0fff","0x1f1fff","0x1f2fff","0x1f3fff","0x1fffff") NOT SourceImage IN ("C:\\Windows\\System32\\wininit.exe","C:\\Windows\\System32\\csrss.exe","C:\\Windows\\System32\\svchost.exe","C:\\Windows\\System32\\lsm.exe","C:\\Windows\\System32\\services.exe","C:\\Windows\\System32\\wbem\\WmiPrvSE.exe","C:\\Windows\\System32\\MRT.exe","C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\*\\MsMpEng.exe")) OR (EventCode=1 CommandLine="*comsvcs*" CommandLine="*MiniDump*"))
+| eval actor=coalesce(SourceImage, Image)
+| eval evidence=if(EventCode=10, "opened lsass with " . GrantedAccess, CommandLine)
+| table _time host actor evidence
+| sort - _time]]></query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="wrap">true</option>
+      </table>
+    </panel>
+    <panel>
+      <table>
+        <title>Discovery bursts (4+ recon tools in 10 min) and certutil downloads</title>
+        <search>
+          <query><![CDATA[index=sysmon EventCode=1 host="$host_tok$" Image IN ("*\\whoami.exe","*\\net.exe","*\\net1.exe","*\\systeminfo.exe","*\\hostname.exe","*\\ipconfig.exe","*\\quser.exe","*\\tasklist.exe","*\\netstat.exe","*\\nltest.exe","*\\cmdkey.exe","*\\certutil.exe")
+| rex field=Image "(?<tool>[^\\\\]+)$"
+| eval tool=lower(tool)
+| eval certutil_dl=if(tool="certutil.exe" AND match(CommandLine, "(?i)(urlcache|verifyctl)") AND match(CommandLine, "(?i)(https?|ftp)://"), CommandLine, null())
+| bin _time span=10m
+| stats dc(tool) AS distinct_tools values(tool) AS tools values(certutil_dl) AS certutil_downloads BY _time host
+| where distinct_tools >= 4 OR isnotnull(certutil_downloads)
+| sort - _time]]></query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="wrap">true</option>
+      </table>
+    </panel>
+  </row>
+
+  <!-- ===================== defense impairment ===================== -->
+  <row>
+    <panel>
+      <table>
+        <title>Event logs cleared (T1685.005, formerly T1070.001)</title>
+        <search>
+          <query><![CDATA[(index=wineventlog host="$host_tok$" ((source="XmlWinEventLog:Security" EventCode=1102) OR (source="XmlWinEventLog:System" EventCode=104)))
+OR (index=sysmon EventCode=1 host="$host_tok$" Image="*\\wevtutil.exe" (CommandLine="* cl *" OR CommandLine="*clear-log*"))
+| eval what=case(EventCode=1102, "Security log cleared", EventCode=104, "other log cleared", EventCode=1, "wevtutil: " . CommandLine)
+| eval who=coalesce(SubjectUserName, User)
+| table _time host who what
+| sort - _time]]></query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+      </table>
+    </panel>
+    <panel>
+      <chart>
+        <title>Events received per source (pipeline health)</title>
+        <search>
+          <query><![CDATA[| tstats count where (index=wineventlog OR index=sysmon) host="$host_tok$" by _time span=1h source | timechart span=1h sum(count) by source]]></query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="charting.chart">line</option>
+      </chart>
+    </panel>
+  </row>
+</form>

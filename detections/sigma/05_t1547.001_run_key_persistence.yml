@@ -1,0 +1,35 @@
+title: Registry Run Key Value Set
+id: 6677ba48-f13b-4085-a2f4-26c1b953c69e
+status: test
+description: |
+  A value was written under a Run or RunOnce key, so the program starts at every logon.
+  Test: Invoke-AtomicTest T1547.001 -TestNames "Reg Key Run"
+references:
+  - https://attack.mitre.org/techniques/T1547/001/
+author: Younes Djellikh
+date: 2026-12-18
+tags:
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1547.001
+logsource:
+  product: windows
+  category: registry_set
+detection:
+  selection:
+    TargetObject|contains:
+      - '\Software\Microsoft\Windows\CurrentVersion\Run\'
+      - '\Software\Microsoft\Windows\CurrentVersion\RunOnce\'
+      - '\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run\'
+      - '\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run\'
+  filter_empty:
+    Details: '(Empty)'
+  filter_known:
+    Image|endswith:
+      - '\MsMpEng.exe'
+      - '\OneDriveSetup.exe'
+      - '\OneDrive.exe'
+  condition: selection and not 1 of filter_*
+falsepositives:
+  - Legitimate software that starts at logon (chat clients, cloud sync, vendor tray tools)
+level: medium

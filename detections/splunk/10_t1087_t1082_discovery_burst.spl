@@ -1,0 +1,27 @@
+```
+Name:            Burst of discovery commands on one host
+ATT&CK:          T1087.001 Account Discovery: Local Account, T1082 System Information Discovery,
+                 T1033 System Owner/User Discovery, T1016 System Network Configuration Discovery
+Data source:     index=sysmon Sysmon 1 (process creation)
+Logic:           4+ different discovery tools on the same host within 10 minutes.
+                 One whoami is normal; whoami + net + systeminfo + ipconfig in a row is recon.
+False positives: IT troubleshooting, inventory scripts. Tune by known admin accounts or parent scripts.
+Test:            Invoke-AtomicTest T1087.001 -TestNames "Enumerate all accounts on Windows (Local)"
+                 Invoke-AtomicTest T1082 -TestNames "System Information Discovery"
+                 (or just run: whoami /all & net user & net localgroup administrators & systeminfo & ipconfig /all)
+Sigma:           detections/sigma/10_t1087_t1082_discovery_burst.yml
+```
+index=sysmon source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1
+    Image IN ("*\\whoami.exe", "*\\net.exe", "*\\net1.exe", "*\\systeminfo.exe", "*\\hostname.exe",
+              "*\\ipconfig.exe", "*\\quser.exe", "*\\query.exe", "*\\tasklist.exe", "*\\netstat.exe",
+              "*\\nltest.exe", "*\\arp.exe", "*\\route.exe", "*\\cmdkey.exe", "*\\wmic.exe")
+| rex field=Image "(?<tool>[^\\\\]+)$"
+| eval tool=lower(tool)
+| bin _time span=10m
+| stats dc(tool) AS distinct_tools values(tool) AS tools count AS executions
+        values(User) AS users values(ParentImage) AS parents values(CommandLine) AS commands
+        BY _time Computer
+| where distinct_tools >= 4
+| eval severity=case(distinct_tools >= 7, "high", true(), "medium")
+| table _time Computer users parents distinct_tools tools executions commands severity
+| sort - distinct_tools

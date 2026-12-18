@@ -1,0 +1,50 @@
+title: Suspicious Process Access To LSASS
+id: f4ed8285-e009-4d4e-b715-94d85d7caef4
+status: test
+description: |
+  A process opened lsass.exe with memory-read rights typical of credential dumping
+  (comsvcs MiniDump, procdump, mimikatz). Requires the Sysmon ProcessAccess rule for
+  lsass added by setup/win11-victim/03_Install-Sysmon.ps1.
+  Test: Invoke-AtomicTest T1003.001 -TestNames "Dump LSASS.exe Memory using comsvcs.dll"
+references:
+  - https://attack.mitre.org/techniques/T1003/001/
+author: Younes Djellikh
+date: 2026-12-18
+tags:
+  - attack.credential-access
+  - attack.t1003.001
+logsource:
+  product: windows
+  category: process_access
+detection:
+  selection:
+    TargetImage|endswith: '\lsass.exe'
+    GrantedAccess:
+      - '0x1010'
+      - '0x1410'
+      - '0x1438'
+      - '0x143a'
+      - '0x1f0fff'
+      - '0x1f1fff'
+      - '0x1f2fff'
+      - '0x1f3fff'
+      - '0x1fffff'
+  filter_known_good:
+    SourceImage:
+      - 'C:\Windows\System32\wininit.exe'
+      - 'C:\Windows\System32\csrss.exe'
+      - 'C:\Windows\System32\svchost.exe'
+      - 'C:\Windows\System32\lsm.exe'
+      - 'C:\Windows\System32\services.exe'
+      - 'C:\Windows\System32\wbem\WmiPrvSE.exe'
+      - 'C:\Windows\System32\MRT.exe'
+      - 'C:\Program Files\VMware\VMware Tools\vmtoolsd.exe'
+      - 'C:\Program Files\Oracle\VirtualBox Guest Additions\VBoxService.exe'
+  filter_defender:
+    SourceImage|startswith: 'C:\ProgramData\Microsoft\Windows Defender\Platform\'
+    SourceImage|endswith: '\MsMpEng.exe'
+  condition: selection and not 1 of filter_*
+falsepositives:
+  - Antivirus and EDR products scanning lsass from unusual install paths
+  - Windows Error Reporting (WerFault.exe) after an lsass crash
+level: high

@@ -1,0 +1,62 @@
+# Processing pipeline for this lab's Splunk setup.
+# Use after the pySigma "sysmon" pipeline:
+#   sigma convert -t splunk -p sysmon -p pipelines/soclab_splunk.yml detections/sigma
+#
+# - Sysmon events live in index=sysmon, Windows event logs in index=wineventlog
+#   (see setup/splunk01/apps/soclab_indexes/local/indexes.conf).
+# - The forwarder uses renderXml=true, so source is "XmlWinEventLog:<channel>"
+#   (see setup/win11-victim/soclab_inputs/local/inputs.conf).
+# - Splunk exposes the Windows EventID as EventCode.
+# - Provider_Name is dropped (see below).
+name: soclab Splunk index and source mapping
+priority: 30
+transformations:
+  - id: soclab_sysmon_source
+    type: add_condition
+    conditions:
+      index: sysmon
+      source: 'XmlWinEventLog:Microsoft-Windows-Sysmon/Operational'
+    rule_conditions:
+      - type: logsource
+        product: windows
+        service: sysmon
+  - id: soclab_security_source
+    type: add_condition
+    conditions:
+      index: wineventlog
+      source: 'XmlWinEventLog:Security'
+    rule_conditions:
+      - type: logsource
+        product: windows
+        service: security
+  - id: soclab_system_source
+    type: add_condition
+    conditions:
+      index: wineventlog
+      source: 'XmlWinEventLog:System'
+    rule_conditions:
+      - type: logsource
+        product: windows
+        service: system
+  - id: soclab_ps_script_source
+    type: add_condition
+    conditions:
+      index: wineventlog
+      source: 'XmlWinEventLog:Microsoft-Windows-PowerShell/Operational'
+      EventCode: 4104
+    rule_conditions:
+      - type: logsource
+        product: windows
+        category: ps_script
+  # Provider name extraction differs between Windows TA versions for XML events.
+  # EventCode + source (channel) is already specific enough for 7045 and 104.
+  - id: soclab_drop_provider_name
+    type: drop_detection_item
+    field_name_conditions:
+      - type: include_fields
+        fields:
+          - Provider_Name
+  - id: soclab_eventid_to_eventcode
+    type: field_name_mapping
+    mapping:
+      EventID: EventCode

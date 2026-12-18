@@ -1,0 +1,29 @@
+title: Scheduled Task Registered (Security 4698)
+id: f1116401-88c0-4a1b-bda0-490ead445c85
+status: test
+description: |
+  A scheduled task was registered. Catches tasks created through any method
+  (schtasks, PowerShell, COM, WMI), not just schtasks.exe.
+  Requires "Audit Other Object Access Events" (setup/win11-victim/01_Set-AuditPolicy.ps1).
+  Test: Invoke-AtomicTest T1053.005 -TestNames "Scheduled task Local"
+references:
+  - https://attack.mitre.org/techniques/T1053/005/
+author: Younes Djellikh
+date: 2026-12-18
+tags:
+  - attack.execution
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1053.005
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4698
+  filter_ms:
+    TaskName|startswith: '\Microsoft\'
+  condition: selection and not filter_ms
+falsepositives:
+  - Third-party software that registers update tasks (Google, Adobe, Mozilla ...)
+level: low

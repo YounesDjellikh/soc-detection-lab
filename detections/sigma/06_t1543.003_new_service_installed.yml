@@ -1,0 +1,26 @@
+title: New Service Installed (System 7045)
+id: a5193813-4fed-42c4-aec3-d8f3b02c9694
+status: test
+description: |
+  The Service Control Manager recorded a new service. Highest priority when the binary
+  path is in a user-writable folder, uses cmd/powershell, or the service name is random.
+  Test: Invoke-AtomicTest T1543.003 -TestNames "Service Installation CMD"
+references:
+  - https://attack.mitre.org/techniques/T1543/003/
+author: Younes Djellikh
+date: 2026-12-18
+tags:
+  - attack.persistence
+  - attack.privilege-escalation
+  - attack.t1543.003
+logsource:
+  product: windows
+  service: system
+detection:
+  selection:
+    Provider_Name: 'Service Control Manager'
+    EventID: 7045
+  condition: selection
+falsepositives:
+  - Software and driver installs, Windows updates, endpoint agents
+level: medium

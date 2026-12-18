@@ -1,0 +1,30 @@
+title: Kerberos Service Ticket Requested With RC4 (Kerberoasting)
+id: cda659ee-9be7-49c9-9e69-f8e0730ba33a
+status: experimental
+description: |
+  A service ticket (4769) issued with RC4-HMAC encryption (0x17) for a normal user
+  service account. Kerberoasting tools ask for RC4 because it is much faster to crack.
+  Runs on the domain controller (dc01). Test: from Kali, impacket-GetUserSPNs soclab.local/labuser -request -dc-ip 10.10.10.5
+references:
+  - https://attack.mitre.org/techniques/T1558/003/
+author: Younes Djellikh
+date: 2026-12-18
+tags:
+  - attack.credential-access
+  - attack.t1558.003
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    EventID: 4769
+    TicketEncryptionType: '0x17'
+    Status: '0x0'
+  filter_machine:
+    ServiceName|endswith: '$'
+  filter_krbtgt:
+    ServiceName: 'krbtgt'
+  condition: selection and not 1 of filter_*
+falsepositives:
+  - Old applications or appliances that only support RC4
+level: high

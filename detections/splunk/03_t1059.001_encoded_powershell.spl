@@ -1,0 +1,26 @@
+```
+Name:            Encoded / obfuscated PowerShell
+ATT&CK:          T1059.001 Command and Scripting Interpreter: PowerShell (Execution)
+Data source:     index=sysmon Sysmon 1 (process creation)
+                 index=wineventlog PowerShell/Operational 4104 (script block, shows the decoded code)
+Logic:           Part 1: powershell/pwsh launched with -e/-enc/-EncodedCommand (any abbreviation, - or /).
+                 Part 2: script blocks that decode base64 or build a command and then execute it.
+False positives: some management agents (SCCM, monitoring) run encoded PowerShell. Baseline by ParentImage.
+Test:            Invoke-AtomicTest T1059.001 -TestNames "PowerShell Command Execution"
+Sigma:           detections/sigma/03_t1059.001_encoded_powershell.yml, 03b_t1059.001_scriptblock_suspicious.yml
+```
+index=sysmon source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1
+    (Image="*\\powershell.exe" OR Image="*\\pwsh.exe" OR OriginalFileName IN ("PowerShell.EXE", "pwsh.dll"))
+| regex CommandLine="(?i)\s[-/–](e|ec|en[a-z]*)\s+[A-Za-z0-9+/=]{16,}"
+| rex field=CommandLine "(?i)\s[-/–]e\w*\s+(?<encoded_payload>[A-Za-z0-9+/=]{16,})"
+| eval detection="encoded command line", evidence=CommandLine
+| fields _time Computer User ParentImage Image detection evidence encoded_payload
+| append
+    [ search index=wineventlog source="XmlWinEventLog:Microsoft-Windows-PowerShell/Operational" EventCode=4104
+        (ScriptBlockText="*FromBase64String*" OR ScriptBlockText="*-f 'x'*" OR ScriptBlockText="*gcm ('ie*")
+        (ScriptBlockText="*IEX*" OR ScriptBlockText="*Invoke-Expression*" OR ScriptBlockText="*ie{0}*" OR ScriptBlockText="*.Invoke(*")
+    | eval detection="suspicious script block (4104)", evidence=substr(ScriptBlockText, 1, 500)
+    | eval User=coalesce(UserID, User)
+    | fields _time Computer User detection evidence ScriptBlockId ]
+| table _time Computer User ParentImage Image detection evidence encoded_payload ScriptBlockId
+| sort - _time

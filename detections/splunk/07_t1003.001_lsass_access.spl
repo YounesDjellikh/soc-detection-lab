@@ -1,0 +1,34 @@
+```
+Name:            LSASS memory access / dump (credential dumping)
+ATT&CK:          T1003.001 OS Credential Dumping: LSASS Memory (Credential Access)
+Data source:     index=sysmon Sysmon 10 (process access to lsass.exe), Sysmon 1 (comsvcs MiniDump),
+                 Sysmon 11 (.dmp file written)
+Logic:           Process opening lsass.exe with memory-read rights, from anything that is not a known
+                 Windows/AV component, plus the rundll32 comsvcs.dll MiniDump command line and any
+                 dump file creation. Correlated per host and source process.
+False positives: AV/EDR scanning lsass from an unusual path, WerFault after an lsass crash.
+Test:            Invoke-AtomicTest T1003.001 -TestNames "Dump LSASS.exe Memory using comsvcs.dll"
+                 (Defender blocks this unless real-time protection is off INSIDE win11-victim only.)
+Sigma:           detections/sigma/07_t1003.001_lsass_access.yml, 07b_t1003.001_comsvcs_minidump.yml
+```
+index=sysmon source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational"
+    ( (EventCode=10 TargetImage="*\\lsass.exe"
+        GrantedAccess IN ("0x1010", "0x1410", "0x1438", "0x143a", "0x1f0fff", "0x1f1fff", "0x1f2fff", "0x1f3fff", "0x1fffff")
+        NOT SourceImage IN ("C:\\Windows\\System32\\wininit.exe", "C:\\Windows\\System32\\csrss.exe",
+                            "C:\\Windows\\System32\\svchost.exe", "C:\\Windows\\System32\\lsm.exe",
+                            "C:\\Windows\\System32\\services.exe", "C:\\Windows\\System32\\wbem\\WmiPrvSE.exe",
+                            "C:\\Windows\\System32\\MRT.exe", "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\*\\MsMpEng.exe",
+                            "C:\\Program Files\\Oracle\\VirtualBox Guest Additions\\VBoxService.exe"))
+      OR (EventCode=1 CommandLine="*comsvcs*" (CommandLine="*MiniDump*" OR CommandLine="*#24*"))
+      OR (EventCode=11 (TargetFilename="*lsass*.dmp" OR TargetFilename="*\\Temp\\*.dmp")) )
+| eval actor_image=coalesce(SourceImage, Image)
+| eval stage=case(EventCode=10, "lsass handle opened (" . GrantedAccess . ")",
+                  EventCode=1,  "comsvcs MiniDump command",
+                  EventCode=11, "dump file written: " . TargetFilename)
+| stats min(_time) AS first_seen max(_time) AS last_seen values(stage) AS stages dc(EventCode) AS evidence_types
+        values(CommandLine) AS command_line values(User) AS user values(SourceUser) AS source_user
+        BY Computer actor_image
+| eval severity=if(evidence_types >= 2, "critical", "high")
+| convert ctime(first_seen) ctime(last_seen)
+| table first_seen last_seen Computer actor_image user source_user stages command_line severity
+| sort - first_seen

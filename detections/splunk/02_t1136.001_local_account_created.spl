@@ -1,0 +1,28 @@
+```
+Name:            Local account created and/or added to Administrators
+ATT&CK:          T1136.001 Create Account: Local Account (Persistence), T1098 Account Manipulation
+Data source:     index=wineventlog, Security 4720 (user created), 4732 (member added to local group)
+Logic:           Joins both events on the new account's SID so one row shows who created
+                 the account and whether it was made an admin.
+False positives: IT creating accounts during builds, LAPS/Intune managing local admins.
+Test:            Invoke-AtomicTest T1136.001 -TestNames "Create a new Windows admin user"
+Sigma:           detections/sigma/02_t1136.001_local_account_created.yml
+```
+index=wineventlog source="XmlWinEventLog:Security" EventCode IN (4720, 4732)
+| eval account_sid=if(EventCode=4720, TargetSid, MemberSid)
+| eval new_account=if(EventCode=4720, TargetUserName, null())
+| eval group=if(EventCode=4732, TargetUserName, null())
+| eval added_to_admins=if(EventCode=4732 AND TargetSid="S-1-5-32-544", 1, 0)
+| stats min(_time) AS first_seen
+        values(new_account) AS new_account
+        values(group) AS groups_added_to
+        max(added_to_admins) AS added_to_admins
+        values(SubjectUserName) AS performed_by
+        values(Computer) AS host
+        values(EventCode) AS event_codes
+        BY account_sid
+| eval severity=if(added_to_admins=1, "high", "medium")
+| eval summary=coalesce(mvjoin(new_account, ","), "existing account") . if(added_to_admins=1, " -> added to Administrators", "")
+| convert ctime(first_seen)
+| table first_seen host performed_by new_account account_sid groups_added_to summary severity
+| sort - first_seen

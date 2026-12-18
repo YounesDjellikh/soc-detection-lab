@@ -1,0 +1,19 @@
+```
+Name:            New Windows service installed
+ATT&CK:          T1543.003 Create or Modify System Process: Windows Service (Persistence, Privilege Escalation)
+Data source:     index=wineventlog System 7045 (Service Control Manager: a service was installed)
+Logic:           Every new service, scored by how suspicious the binary path looks.
+False positives: software and driver installs, Windows updates, endpoint agents.
+Test:            Invoke-AtomicTest T1543.003 -TestNames "Service Installation CMD"
+Sigma:           detections/sigma/06_t1543.003_new_service_installed.yml
+```
+index=wineventlog source="XmlWinEventLog:System" EventCode=7045
+| eval score=0
+| eval score=score + if(match(ImagePath, "(?i)\\\\(users|temp|appdata|programdata|public|perflogs)\\\\"), 3, 0)
+| eval score=score + if(match(ImagePath, "(?i)(cmd(\.exe)?\s*/c|powershell|pwsh|mshta|rundll32|regsvr32|wscript|cscript)"), 3, 0)
+| eval score=score + if(match(ImagePath, "(?i)(\\\\\\\\[^\\\\]+\\\\|http)"), 2, 0)
+| eval score=score + if(match(ServiceName, "^[A-Za-z0-9]{8,16}$") AND NOT match(ServiceName, "(?i)(update|service|svc|agent)"), 1, 0)
+| eval score=score + if(StartType="auto start", 1, 0)
+| eval severity=case(score>=3, "high", score>=1, "medium", true(), "low")
+| table _time Computer ServiceName ImagePath ServiceType StartType AccountName score severity
+| sort - score - _time

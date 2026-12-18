@@ -1,0 +1,8 @@
+# Tooling for .github/workflows (pin minor versions so CI is reproducible)
+sigma-cli~=4.2
+pySigma~=2.5
+pysigma-backend-splunk~=3.3
+pysigma-pipeline-sysmon~=3.1
+pysigma-pipeline-windows~=3.1
+PyYAML~=6.0
+yamllint~=1.35

@@ -1,0 +1,18 @@
+# build output from scripts/convert_sigma.sh
+build/
+# python
+__pycache__/
+*.pyc
+.venv/
+# never commit lab artefacts that may hold secrets or memory dumps
+*.dmp
+*.evtx
+*.pcap
+*.pcapng
+user-seed.conf
+passwd
+*.msi
+*.deb
+*.iso
+*.ova
+.env

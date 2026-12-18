@@ -1,0 +1,37 @@
+title: Suspicious PowerShell Script Block (Decode And Execute)
+id: 7d0143cd-64b1-4453-b1b0-37169ad60512
+status: test
+description: |
+  PowerShell script-block logging (4104) records the decoded script, so it catches what
+  the encoded command line hides. Matches scripts that decode base64 or build commands
+  at run time and then execute them.
+  Test: Invoke-AtomicTest T1059.001 -TestNames "PowerShell Command Execution"
+references:
+  - https://attack.mitre.org/techniques/T1059/001/
+author: Younes Djellikh
+date: 2026-12-18
+tags:
+  - attack.execution
+  - attack.t1059.001
+  - attack.stealth
+  - attack.t1027
+logsource:
+  product: windows
+  category: ps_script
+  definition: 'Requires Script Block Logging (setup/win11-victim/02_Enable-PowerShellLogging.ps1)'
+detection:
+  selection_decode:
+    ScriptBlockText|contains:
+      - 'FromBase64String'
+      - '-f ''x'''
+      - 'gcm (''ie'
+  selection_exec:
+    ScriptBlockText|contains:
+      - 'IEX'
+      - 'Invoke-Expression'
+      - 'ie{0}'
+      - '.Invoke('
+  condition: all of selection_*
+falsepositives:
+  - Legitimate scripts that unpack embedded resources with FromBase64String and run them
+level: medium

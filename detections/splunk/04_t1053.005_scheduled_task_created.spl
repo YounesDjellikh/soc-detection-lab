@@ -1,0 +1,25 @@
+```
+Name:            Scheduled task created (persistence)
+ATT&CK:          T1053.005 Scheduled Task/Job: Scheduled Task (Execution, Persistence, Privilege Escalation)
+Data source:     index=wineventlog Security 4698 (task registered, needs "Other Object Access Events" auditing)
+                 index=sysmon Sysmon 1 (schtasks.exe /create)
+Logic:           Shows every non-Microsoft task registration plus every schtasks /create, with the
+                 command the task will run pulled out of the 4698 task XML.
+False positives: installers and updaters (Google, Adobe, Mozilla), admins creating maintenance tasks.
+Test:            Invoke-AtomicTest T1053.005 -TestNames "Scheduled task Local"
+Sigma:           detections/sigma/04_t1053.005_scheduled_task_created.yml, 04b_t1053.005_scheduled_task_registered.yml
+```
+(index=wineventlog source="XmlWinEventLog:Security" EventCode=4698 NOT TaskName="\\Microsoft\\*")
+OR (index=sysmon source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1
+    (Image="*\\schtasks.exe" OR OriginalFileName="schtasks.exe") (CommandLine="*/create*" OR CommandLine="*-create*"))
+| rex field=TaskContent "(?s)(?:<|&lt;)Command(?:>|&gt;)(?<task_command>[^<&]+)"
+| rex field=TaskContent "(?s)(?:<|&lt;)Arguments(?:>|&gt;)(?<task_arguments>[^<&]+)"
+| rex field=CommandLine "(?i)/tn\s+\"?(?<cli_task_name>[^\"/]+?)\"?\s+/"
+| rex field=CommandLine "(?i)/tr\s+\"?(?<cli_task_command>[^\"]+?)\"?(\s+/|$)"
+| eval source_event=if(EventCode=4698, "4698 task registered", "Sysmon 1 schtasks /create")
+| eval task=coalesce(TaskName, cli_task_name)
+| eval runs=coalesce(task_command . " " . coalesce(task_arguments, ""), cli_task_command)
+| eval actor=coalesce(SubjectUserName, User)
+| eval suspicious=if(match(runs, "(?i)(\\\\users\\\\|\\\\temp\\\\|\\\\appdata\\\\|\\\\programdata\\\\|powershell|cmd\.exe|mshta|rundll32|regsvr32|wscript|cscript|http)"), "yes", "no")
+| table _time Computer source_event actor task runs CommandLine suspicious
+| sort - _time

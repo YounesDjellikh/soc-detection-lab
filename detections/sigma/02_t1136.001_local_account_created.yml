@@ -1,0 +1,30 @@
+title: Local User Account Created Or Added To Administrators
+id: 20c011bf-505b-4ab8-9529-a08162ad3f19
+status: test
+description: |
+  A local user account was created (4720), or an account was added to the local
+  Administrators group (4732 with group SID S-1-5-32-544).
+  Test: Invoke-AtomicTest T1136.001 -TestNames "Create a new Windows admin user"
+references:
+  - https://attack.mitre.org/techniques/T1136/001/
+author: Younes Djellikh
+date: 2026-12-18
+tags:
+  - attack.persistence
+  - attack.t1136.001
+  - attack.privilege-escalation
+  - attack.t1098
+logsource:
+  product: windows
+  service: security
+detection:
+  selection_created:
+    EventID: 4720
+  selection_admins:
+    EventID: 4732
+    TargetSid: 'S-1-5-32-544'
+  condition: 1 of selection_*
+falsepositives:
+  - IT staff creating local accounts during build or support work
+  - Deployment tools (Intune, SCCM, LAPS) managing local accounts
+level: medium

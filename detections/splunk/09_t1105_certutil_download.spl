@@ -1,0 +1,24 @@
+```
+Name:            Tool download with certutil.exe (ingress tool transfer)
+ATT&CK:          T1105 Ingress Tool Transfer (Command and Control)
+Data source:     index=sysmon Sysmon 1 (certutil -urlcache / -verifyctl with a URL), Sysmon 3 (certutil network connection)
+Logic:           Joins the command line and the outbound connection by ProcessGuid so one row shows
+                 the URL, the file written and the IP certutil talked to.
+False positives: rare; admin scripts fetching CRLs.
+Test:            Invoke-AtomicTest T1105 -TestNames "certutil download (urlcache)"
+Sigma:           detections/sigma/09_t1105_certutil_download.yml, 09b_t1105_certutil_network.yml
+```
+index=sysmon source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" Image="*\\certutil.exe"
+    ( (EventCode=1 (CommandLine="*urlcache*" OR CommandLine="*verifyctl*" OR CommandLine="*-URL*" OR CommandLine="*/URL*") (CommandLine="*http://*" OR CommandLine="*https://*" OR CommandLine="*ftp://*"))
+      OR EventCode=3 )
+| rex field=CommandLine "(?i)(?<url>(?:https?|ftp)://[^\s\"]+)"
+| rex field=CommandLine "(?i)(?:https?|ftp)://[^\s\"]+\s+\"?(?<output_file>[^\"]+?)\"?\s*$"
+| stats min(_time) AS first_seen values(Computer) AS host values(User) AS user values(ParentImage) AS parent
+        values(CommandLine) AS command_line values(url) AS url values(output_file) AS output_file
+        values(DestinationIp) AS dest_ip values(DestinationHostname) AS dest_host values(DestinationPort) AS dest_port
+        values(EventCode) AS event_codes
+        BY ProcessGuid
+| eval confirmed_network=if(isnotnull(dest_ip), "yes", "no")
+| convert ctime(first_seen)
+| table first_seen host user parent command_line url output_file dest_host dest_ip dest_port confirmed_network
+| sort - first_seen

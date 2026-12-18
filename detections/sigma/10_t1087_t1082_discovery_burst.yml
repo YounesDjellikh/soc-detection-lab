@@ -1,0 +1,73 @@
+title: Discovery Command Executed (Building Block)
+id: 54bdbaf8-9d26-4efe-b9ee-390a70345ea6
+name: soclab_discovery_command
+status: test
+description: Building block for the discovery burst correlation below.
+references:
+  - https://attack.mitre.org/techniques/T1087/001/
+  - https://attack.mitre.org/techniques/T1082/
+author: Younes Djellikh
+date: 2026-12-18
+tags:
+  - attack.discovery
+  - attack.t1087.001
+  - attack.t1082
+  - attack.t1033
+  - attack.t1016
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith:
+      - '\whoami.exe'
+      - '\net.exe'
+      - '\net1.exe'
+      - '\systeminfo.exe'
+      - '\hostname.exe'
+      - '\ipconfig.exe'
+      - '\quser.exe'
+      - '\query.exe'
+      - '\tasklist.exe'
+      - '\netstat.exe'
+      - '\nltest.exe'
+      - '\arp.exe'
+      - '\route.exe'
+      - '\cmdkey.exe'
+      - '\wmic.exe'
+  condition: selection
+falsepositives:
+  - Admins and helpdesk staff troubleshooting
+level: informational
+---
+title: Burst Of Discovery Commands On One Host
+id: f499beaf-4bca-423f-9c13-2883c5159fc1
+status: test
+description: |
+  Four or more different discovery tools (whoami, net, systeminfo, ipconfig ...) run on
+  the same host within ten minutes. One command is normal admin work; a burst of them is
+  what an attacker does right after landing on a machine.
+  Test: Invoke-AtomicTest T1087.001 -TestNames "Enumerate all accounts on Windows (Local)"
+  then Invoke-AtomicTest T1082 -TestNames "System Information Discovery"
+references:
+  - https://attack.mitre.org/techniques/T1087/001/
+  - https://attack.mitre.org/techniques/T1082/
+author: Younes Djellikh
+date: 2026-12-18
+tags:
+  - attack.discovery
+  - attack.t1087.001
+  - attack.t1082
+correlation:
+  type: value_count
+  rules:
+    - soclab_discovery_command
+  group-by:
+    - Computer
+  timespan: 10m
+  condition:
+    field: Image
+    gte: 4
+falsepositives:
+  - Inventory or troubleshooting scripts run by IT
+level: medium

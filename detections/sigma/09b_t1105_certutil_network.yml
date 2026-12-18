@@ -1,0 +1,25 @@
+title: certutil.exe Network Connection
+id: 958d332f-d72e-4076-a8e5-584d08e1d4ba
+status: test
+description: |
+  certutil.exe made an outbound network connection (Sysmon 3). Pairs with the process
+  rule to confirm the download actually reached the network.
+  Test: Invoke-AtomicTest T1105 -TestNames "certutil download (urlcache)"
+references:
+  - https://attack.mitre.org/techniques/T1105/
+author: Younes Djellikh
+date: 2026-12-18
+tags:
+  - attack.command-and-control
+  - attack.t1105
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    Image|endswith: '\certutil.exe'
+    Initiated: 'true'
+  condition: selection
+falsepositives:
+  - Certificate chain or CRL retrieval by certutil during legitimate admin work
+level: medium

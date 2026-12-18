@@ -1,0 +1,13 @@
+```
+Name:            DCSync (directory replication by a non-DC account)
+ATT&CK:          T1003.006 OS Credential Dumping: DCSync
+Data source:     index=wineventlog Security 4662 on dc01 ("Audit Directory Service Access" + SACL on the domain root)
+Logic:           Replication rights GUIDs used by an account that is not a DC computer account.
+False positives: Entra Connect sync accounts.
+Test:            impacket-secretsdump soclab.local/domainadmin@10.10.10.5 -just-dc-user krbtgt
+```
+index=wineventlog source="XmlWinEventLog:Security" EventCode=4662
+    (Properties="*1131f6aa-9c07-11d1-f79f-00c04fc2dcd2*" OR Properties="*1131f6ad-9c07-11d1-f79f-00c04fc2dcd2*" OR Properties="*89e95b76-444d-4c62-991a-0facbeda640c*")
+    NOT SubjectUserName="*$"
+| stats min(_time) AS first_seen count values(Computer) AS dc BY SubjectUserName SubjectDomainName
+| convert ctime(first_seen)

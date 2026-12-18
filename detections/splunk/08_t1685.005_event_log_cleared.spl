@@ -1,0 +1,21 @@
+```
+Name:            Windows event log cleared
+ATT&CK:          T1685.005 Disable or Modify Tools: Clear Windows Event Logs (Defense Impairment)
+                 (was T1070.001 before ATT&CK v20; the old ID is revoked)
+Data source:     index=wineventlog Security 1102 (audit log cleared), System 104 (other log cleared)
+                 index=sysmon Sysmon 1 (wevtutil cl / Clear-EventLog) for the command that did it
+Logic:           Any log clear, plus the process that issued it. Events forwarded before the clear
+                 are still in Splunk, so pivot on Computer and time for what the attacker hid.
+False positives: administrators clearing logs on a test machine.
+Test:            Invoke-AtomicTest T1685.005 -TestNames "Clear Logs" -InputArgs @{log_name="Security"}
+Sigma:           detections/sigma/08_t1685.005_security_log_cleared.yml, 08b_t1685.005_system_log_cleared.yml
+```
+(index=wineventlog ((source="XmlWinEventLog:Security" EventCode=1102) OR (source="XmlWinEventLog:System" EventCode=104)))
+OR (index=sysmon source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1
+    ((Image="*\\wevtutil.exe" (CommandLine="* cl *" OR CommandLine="*clear-log*"))
+     OR CommandLine="*Clear-EventLog*" OR CommandLine="*ClearEventLog*"))
+| eval log_cleared=case(EventCode=1102, "Security", EventCode=104, "non-Security log (see raw event)", EventCode=1, "command issued")
+| eval actor=coalesce(SubjectUserName, User)
+| eval detail=case(EventCode=1, CommandLine, true(), "log '" . log_cleared . "' cleared")
+| table _time Computer EventCode actor log_cleared detail
+| sort - _time

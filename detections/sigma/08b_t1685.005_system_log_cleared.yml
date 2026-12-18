@@ -1,0 +1,25 @@
+title: Windows Event Log Cleared (System 104)
+id: ea60f806-8cd1-4699-9620-662c66d99fda
+status: test
+description: |
+  Any event log other than Security was cleared (System event 104 from
+  Microsoft-Windows-Eventlog). Complements the 1102 rule.
+  Test: Invoke-AtomicTest T1685.005 -TestNames "Clear Logs"
+references:
+  - https://attack.mitre.org/techniques/T1685/005/
+author: Younes Djellikh
+date: 2026-12-18
+tags:
+  - attack.defense-impairment
+  - attack.t1685.005
+logsource:
+  product: windows
+  service: system
+detection:
+  selection:
+    Provider_Name: 'Microsoft-Windows-Eventlog'
+    EventID: 104
+  condition: selection
+falsepositives:
+  - Administrators clearing logs on purpose
+level: medium

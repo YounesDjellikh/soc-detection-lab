@@ -1,0 +1,35 @@
+title: File Download With certutil.exe
+id: 2ce5b459-3230-4f20-be18-49a2cec46c9e
+status: test
+description: |
+  certutil.exe used with -urlcache or -verifyctl and a URL to download a file,
+  a common living-off-the-land way to bring tools onto a host.
+  Test: Invoke-AtomicTest T1105 -TestNames "certutil download (urlcache)"
+references:
+  - https://attack.mitre.org/techniques/T1105/
+author: Younes Djellikh
+date: 2026-12-18
+tags:
+  - attack.command-and-control
+  - attack.t1105
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection_img:
+    - Image|endswith: '\certutil.exe'
+    - OriginalFileName: 'CertUtil.exe'
+  selection_flags:
+    CommandLine|windash|contains:
+      - ' -urlcache '
+      - ' -verifyctl '
+      - ' -URL '
+  selection_url:
+    CommandLine|contains:
+      - 'http://'
+      - 'https://'
+      - 'ftp://'
+  condition: all of selection_*
+falsepositives:
+  - Rare. Some admin scripts use certutil to fetch certificate revocation lists.
+level: high

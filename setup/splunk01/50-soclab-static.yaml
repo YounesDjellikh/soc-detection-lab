@@ -1,0 +1,16 @@
+# /etc/netplan/50-soclab-static.yaml on splunk01
+# Static address on the VirtualBox NAT Network "soclab" (10.10.10.0/24).
+# VirtualBox NAT Networks use .1 as gateway and DNS proxy.
+# Check the interface name with `ip -br link` (often enp0s3) and adjust.
+network:
+  version: 2
+  ethernets:
+    enp0s3:
+      dhcp4: false
+      addresses:
+        - 10.10.10.10/24
+      routes:
+        - to: default
+          via: 10.10.10.1
+      nameservers:
+        addresses: [10.10.10.1]
