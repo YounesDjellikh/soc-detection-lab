@@ -94,7 +94,7 @@
       <table>
         <title>Brute force sources (5+ failures in 5 min) and whether they then got in</title>
         <search>
-          <query><![CDATA[index=wineventlog source="XmlWinEventLog:Security" EventCode IN (4625, 4624) LogonType IN (3, 10) host="$host_tok$" NOT IpAddress IN ("-", "127.0.0.1", "::1")
+          <query><![CDATA[index=wineventlog source="XmlWinEventLog:Security" EventCode IN (4625, 4624) LogonType IN (3, 10) host="$host_tok$" NOT IpAddress IN ("-", "127.0.0.1", "::1") NOT TargetUserName="ANONYMOUS LOGON"
 | bin _time span=5m
 | stats count(eval(EventCode=4625)) AS failed count(eval(EventCode=4624)) AS success values(TargetUserName) AS users BY _time IpAddress
 | where failed >= 5

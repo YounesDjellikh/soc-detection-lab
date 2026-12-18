@@ -48,6 +48,8 @@ Kerberoasting [T1558.003](detections/splunk/extension-ad/12_t1558.003_kerberoast
 DCSync [T1003.006](detections/splunk/extension-ad/13_t1003.006_dcsync.spl).
 
 Every detection documents its ATT&CK ID, data source, logic, false positives and the exact test that triggers it.
+All 10 were tested against logs from real attack runs on 18 December 2026; screenshots of each one firing are in
+[docs/screenshots](docs/screenshots), and the problems met and tuning done are in [docs/build-notes.md](docs/build-notes.md).
 How each attack is run: [attacks/README.md](attacks/README.md).
 
 ## Detection-as-code pipeline
@@ -83,7 +85,7 @@ Open it in the [ATT&CK Navigator](https://mitre-attack.github.io/attack-navigato
 [`dashboards/soc_lab_overview.xml`](dashboards/soc_lab_overview.xml): failed logons and brute force sources, new accounts,
 suspicious PowerShell, persistence (tasks, Run keys, services), LSASS access, discovery bursts, log clearing and pipeline health.
 
-<!-- screenshot: docs/screenshots/dashboard_overview.png -->
+![SOC Lab dashboard after the INC-001 attack chain](docs/screenshots/11_dashboard_soc_lab_overview.png)
 
 ## Incident investigation
 

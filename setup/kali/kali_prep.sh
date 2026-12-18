@@ -28,4 +28,12 @@ if ! command -v nxc >/dev/null; then
   apt-get update -qq && apt-get install -y -qq netexec
 fi
 nxc --version || true
+
+# An nxc database left by an older netexec version makes every command fail with
+# "Schema mismatch detected". Move it aside so nxc builds a new one.
+USER_HOME="$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)"
+DB="$USER_HOME/.nxc/workspaces/default/smb.db"
+if [ -f "$DB" ]; then
+  mv "$DB" "$DB.bak.$(date +%s)" && echo "[*] moved old nxc database aside ($DB.bak.*)"
+fi
 echo "[+] Kali ready on $IP"

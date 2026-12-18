@@ -37,6 +37,16 @@ and re-apply the LSA change if you want full dump evidence.
 | 05 Run key | The atomic writes `C:\Path\AtomicRedTeam.exe`, which is not in a user-writable folder, so `suspicious=no` | Left as is: the alert still fires, the score just stays lower, which is the intended behaviour |
 | 09 certutil download | Sysmon 1 caught the command line, but no Sysmon 3 network event was logged for certutil even though it is in the config's include list (cause not confirmed; Sysmon 3 is known to miss some short-lived connections) | The search reports `confirmed_network=no` instead of failing; the command line alone is enough evidence for this technique |
 
+## Attack side (Kali, netexec 1.5.1)
+
+| Problem | Cause | Fix |
+|---------|-------|-----|
+| Every `nxc` command printed "Schema mismatch detected" and did nothing | A workspace database left by an older netexec version | `kali_prep.sh` moves `~/.nxc/workspaces/default/smb.db` aside; `attack_chain.sh` has a preflight check |
+| `nxc -x` fell back from WMI to atexec | The victim firewall blocks the dynamic RPC ports WMI needs | Fine for the scenario: atexec leaves 4698/4699 pairs with random task names, a useful detection idea (see INC-001 lessons) |
+| Chained commands failed with `SCHED_E_MALFORMEDXML` | atexec puts the command in task XML without escaping `&` | One command per `nxc -x` call |
+| `net user backup_adm <password> /add` hung and no account was created | For passwords longer than 14 characters `net user` asks a Y/N question; a remote command cannot answer | Throwaway password kept at 14 characters or fewer. Left as it happened in the INC-001 report |
+| Detection 01 would mark any netexec scan as a successful brute force | netexec's SMB null sessions are 4624 `ANONYMOUS LOGON` events from the same IP | Detection 01 excludes `ANONYMOUS LOGON` |
+
 ## Running VirtualBox on top of Hyper-V
 
 Windows 11 Home with VBS / Memory Integrity on forces VirtualBox into its slower Hyper-V (NEM) mode.
