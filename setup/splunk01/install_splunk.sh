@@ -70,8 +70,8 @@ SEED
 fi
 
 # ---------------------------------------------------------------- lab apps
-log "Installing lab apps (indexes, receiver on 9997, linux inputs)"
-for app in soclab_indexes soclab_receiver soclab_linux_inputs; do
+log "Installing lab apps (indexes, receiver on 9997, linux inputs, Windows XML fields)"
+for app in soclab_indexes soclab_receiver soclab_linux_inputs soclab_windows_fields; do
   rm -rf "$SPLUNK_HOME/etc/apps/$app"
   cp -R "$SCRIPT_DIR/apps/$app" "$SPLUNK_HOME/etc/apps/$app"
 done

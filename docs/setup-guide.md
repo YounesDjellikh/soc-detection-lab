@@ -18,6 +18,8 @@ installers in `C:\Users\ynsdj\Downloads\soclab\`.
    sudo ./setup/splunk01/verify_splunk.sh
    ```
    The script asks for the admin password; it is written only to the server, never the repo.
+   It also installs the `soclab_windows_fields` app, which extracts fields from the XML events when the
+   Windows add-on is not installed (see [build notes](build-notes.md#log-pipeline)).
 5. Splunk Web: `http://10.10.10.10:8000` (or `http://127.0.0.1:8000` through the port forward).
    After the 60-day trial, switch to the Free licence (Settings > Licensing). Free = 500 MB/day, no alerting,
    so saved searches are run on demand or as scheduled reports.
@@ -47,8 +49,9 @@ installers in `C:\Users\ynsdj\Downloads\soclab\`.
 5. Shut down and take the snapshot **clean-baseline**.
 
 ## 4. kali
-1. Attach to `soclab`, give it 10.10.10.30.
-2. `sudo apt install netexec hydra`
+1. Attach adapter 1 to `soclab` (and remove any bridged adapter so attacks cannot leave the lab).
+2. Copy `setup/kali/` into Kali and run `sudo ./kali_prep.sh`: it sets 10.10.10.30 with NetworkManager,
+   checks splunk01 and win11-victim answer, and installs netexec. Add `hydra` if you want the RDP variant.
 3. Put the lab password you chose for `labuser` as the last line of `setup/kali/wordlist.txt`
    (lab-only, never a real password).
 

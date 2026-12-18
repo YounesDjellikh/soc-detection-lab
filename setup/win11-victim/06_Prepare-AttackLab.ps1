@@ -49,6 +49,18 @@ if (-not (Test-Path 'C:\AtomicRedTeam\invoke-atomicredteam')) {
     Invoke-Expression (Invoke-WebRequest 'https://raw.githubusercontent.com/redcanaryco/invoke-atomicredteam/master/install-atomicredteam.ps1' -UseBasicParsing).Content
     Install-AtomicRedTeam -getAtomics -Force
 }
+# Found on the first real run: the atomics download and the powershell-yaml dependency
+# can fail silently, so check both and fix them.
+$ProgressPreference = 'SilentlyContinue'
+if (-not (Get-Module -ListAvailable powershell-yaml)) {
+    Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force -Scope AllUsers | Out-Null
+    Set-PSRepository PSGallery -InstallationPolicy Trusted
+    Install-Module powershell-yaml -Force -Scope AllUsers
+}
+if (-not (Test-Path 'C:\AtomicRedTeam\atomics\T1003.001')) {
+    . ([scriptblock]::Create((Invoke-WebRequest 'https://raw.githubusercontent.com/redcanaryco/invoke-atomicredteam/master/install-atomicsfolder.ps1' -UseBasicParsing).Content))
+    Install-AtomicsFolder -Force
+}
 Write-Host '[+] Atomic Red Team installed in C:\AtomicRedTeam'
 Write-Host '    Load it in each new session with:'
 Write-Host '    Import-Module C:\AtomicRedTeam\invoke-atomicredteam\Invoke-AtomicRedTeam.psd1 -Force' -ForegroundColor Cyan

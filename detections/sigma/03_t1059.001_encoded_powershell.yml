@@ -32,7 +32,11 @@ detection:
       - ' -enco'
       - ' -ec '
       - ' -encodedcommand '
-  condition: all of selection_*
+  filter_lab_tooling:
+    # VirtualBox guest control runs the lab's own admin commands with -EncodedCommand
+    ParentImage|endswith: '\VBoxService.exe'
+  condition: all of selection_* and not filter_lab_tooling
 falsepositives:
   - Some management agents (SCCM, monitoring tools) launch encoded PowerShell. Baseline and exclude by ParentImage.
+  - In this lab, VBoxService.exe (VirtualBox guest control) was the only false positive and is filtered.
 level: high

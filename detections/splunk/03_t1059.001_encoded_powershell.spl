@@ -6,11 +6,14 @@ Data source:     index=sysmon Sysmon 1 (process creation)
 Logic:           Part 1: powershell/pwsh launched with -e/-enc/-EncodedCommand (any abbreviation, - or /).
                  Part 2: script blocks that decode base64 or build a command and then execute it.
 False positives: some management agents (SCCM, monitoring) run encoded PowerShell. Baseline by ParentImage.
+                 Lab tuning: VirtualBox guest control (VBoxService.exe) runs the lab's own admin commands
+                 with -EncodedCommand; it was the only false positive in testing and is excluded.
 Test:            Invoke-AtomicTest T1059.001 -TestNames "PowerShell Command Execution"
 Sigma:           detections/sigma/03_t1059.001_encoded_powershell.yml, 03b_t1059.001_scriptblock_suspicious.yml
 ```
 index=sysmon source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1
     (Image="*\\powershell.exe" OR Image="*\\pwsh.exe" OR OriginalFileName IN ("PowerShell.EXE", "pwsh.dll"))
+    NOT ParentImage="*\\VBoxService.exe"
 | regex CommandLine="(?i)\s[-/–](e|ec|en[a-z]*)\s+[A-Za-z0-9+/=]{16,}"
 | rex field=CommandLine "(?i)\s[-/–]e\w*\s+(?<encoded_payload>[A-Za-z0-9+/=]{16,})"
 | eval detection="encoded command line", evidence=CommandLine

@@ -48,14 +48,19 @@ $cfg.Save($final)
 Write-Host "[+] Config written to $final (SwiftOnSecurity + LSASS access rule)"
 
 # --- install or update -----------------------------------------------------------------
+# Sysmon prints its banner on stderr. Under $ErrorActionPreference = 'Stop' Windows PowerShell 5.1
+# turns that into a terminating error when output is redirected, so judge it by exit code only.
+$ErrorActionPreference = 'Continue'
 if (Get-Service -Name Sysmon64 -ErrorAction SilentlyContinue) {
     Write-Host '[*] Sysmon already installed, updating config'
-    & $exe -c $final
+    & $exe -c $final 2>&1 | ForEach-Object { "$_" }
 } else {
     Write-Host '[*] Installing Sysmon'
-    & $exe -accepteula -i $final
+    & $exe -accepteula -i $final 2>&1 | ForEach-Object { "$_" }
 }
-if ($LASTEXITCODE -ne 0) { throw "Sysmon returned exit code $LASTEXITCODE" }
+$sysmonExit = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($sysmonExit -ne 0) { throw "Sysmon returned exit code $sysmonExit" }
 
 & wevtutil.exe sl 'Microsoft-Windows-Sysmon/Operational' /ms:1073741824   # 1 GB
 Get-Service Sysmon64 | Format-Table Name, Status, StartType
