@@ -182,7 +182,7 @@ alerted indirectly through the techniques that follow them; section 9 lists the 
 | Attack timeline | [`docs/screenshots/incident-001_timeline.png`](../docs/screenshots/incident-001_timeline.png) | captured |
 | Detection output 01-10 | [`docs/screenshots/`](../docs/screenshots) (`NN_<technique>_*.png`) | captured |
 | Dashboard after the chain | [`docs/screenshots/11_dashboard_soc_lab_overview.png`](../docs/screenshots/11_dashboard_soc_lab_overview.png) | captured |
-| Raw 4625/4624 events for `labuser` | Splunk export | placeholder: `docs/screenshots/inc-001_raw_logons.png` (to capture) |
+| Raw 4625/4624 events for `labuser` | Splunk (`index=wineventlog EventCode IN (4625, 4624) TargetUserName=labuser`) | not captured as a screenshot; summarised by detection 01 output and the timeline |
 | LSASS dump file | `C:\Users\Public\l.dmp` | size recorded (83,216,374 bytes); SHA256 not captured |
 | Payload file | `C:\Users\Public\updater.exe` | SHA256 recorded (section 4); file not committed |
 | Kali attacker transcript | `attack_chain_<timestamp>.log` on Kali | not committed: it contains the lab password |
