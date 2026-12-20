@@ -8,14 +8,15 @@
       password, so password spraying finds one valid account
     - svc_web, a service account with SPN HTTP/web01.soclab.local and a weak password (Kerberoasting)
     - it_admin, a Domain Admin used to simulate a stolen admin account running DCSync
-  Passwords are parameters: lab-only values, never real ones, never committed.
+  Passwords are SecureString parameters (prompted for when not given): lab-only values, never real
+  ones, never committed. From a script: -SprayPassword (Read-Host -AsSecureString).
 #>
 #Requires -RunAsAdministrator
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)] [string] $SprayPassword,
-    [Parameter(Mandatory)] [string] $ServicePassword,
-    [Parameter(Mandatory)] [string] $AdminPassword
+    [Parameter(Mandatory)] [SecureString] $SprayPassword,
+    [Parameter(Mandatory)] [SecureString] $ServicePassword,
+    [Parameter(Mandatory)] [SecureString] $AdminPassword
 )
 $ErrorActionPreference = 'Stop'
 Import-Module ActiveDirectory
@@ -56,14 +57,20 @@ $ou = "OU=Lab,$domainDn"
 if (-not (Get-ADOrganizationalUnit -Filter "Name -eq 'Lab'")) {
     New-ADOrganizationalUnit -Name Lab -Path $domainDn -ProtectedFromAccidentalDeletion $false
 }
-function New-LabUser([string]$Sam, [string]$Name, [string]$Password, [string]$Description) {
+function New-LabUser([string]$Sam, [string]$Name, [SecureString]$Password, [string]$Description) {
     if (Get-ADUser -Filter "SamAccountName -eq '$Sam'") { Write-Host "  exists: $Sam"; return }
     New-ADUser -SamAccountName $Sam -Name $Name -UserPrincipalName "$Sam@$((Get-ADDomain).DNSRoot)" `
         -Path $ou -Description $Description -Enabled $true -PasswordNeverExpires $true `
-        -AccountPassword (ConvertTo-SecureString $Password -AsPlainText -Force)
+        -AccountPassword $Password
     Write-Host "  user: $Sam"
 }
-function New-RandomPassword { 'Rnd-' + -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 16 | ForEach-Object { [char]$_ }) + '!' }
+function New-RandomPassword {
+    # Built straight into a SecureString; nobody needs these passwords
+    $s = New-Object System.Security.SecureString
+    foreach ($ch in ('Rnd-' + -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 16 | ForEach-Object { [char]$_ }) + '!').ToCharArray()) { $s.AppendChar($ch) }
+    $s.MakeReadOnly()
+    $s
+}
 
 $names = 'a.morgan','b.patel','c.nguyen','d.okafor','e.hughes','f.rossi','g.kowalski','h.ahmed',
          'i.murphy','k.larsen','l.silva','m.cohen','n.osei','o.brennan','p.tanaka'

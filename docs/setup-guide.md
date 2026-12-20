@@ -73,7 +73,7 @@ Copy `setup/dc01` and `setup/win11-victim` into the VM (for example to `C:\socla
 1. `dc01\01_Promote-DC.ps1`: static IP 10.10.10.5, AD DS + DNS, new forest `soclab.local` (restarts).
 2. `win11-victim\01_Set-AuditPolicy.ps1` and `win11-victim\02_Enable-PowerShellLogging.ps1`: the same
    baseline audit and PowerShell logging as the victim.
-3. `dc01\02_Configure-DC.ps1 -SprayPassword ... -ServicePassword ... -AdminPassword ...` (lab-only values):
+3. `dc01\02_Configure-DC.ps1` (asks for the spray, service and admin passwords as SecureStrings, lab-only values):
    adds *Kerberos Authentication Service*, *Kerberos Service Ticket Operations*, *Directory Service Access*
    and *Directory Service Changes* auditing, the SACL on the domain root for the replication rights
    (DCSync, 4662), OU `Lab` with 16 users, `svc_web` with SPN `HTTP/web01.soclab.local`, and `it_admin`
