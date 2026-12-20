@@ -14,12 +14,16 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $MsiPath,
-    [string] $IndexerAddress = '10.10.10.10:9997'
+    [string] $IndexerAddress = '10.10.10.10:9997',
+    # Inputs app to deploy; dc01 passes setup\dc01\soclab_inputs (same inputs, host = dc01)
+    [string] $InputsApp
 )
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path $MsiPath)) { throw "MSI not found: $MsiPath" }
 $ufHome = 'C:\Program Files\SplunkUniversalForwarder'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
+if (-not $InputsApp) { $InputsApp = Join-Path $here 'soclab_inputs' }
+if (-not (Test-Path (Join-Path $InputsApp 'local\inputs.conf'))) { throw "Inputs app not found: $InputsApp" }
 
 if (-not (Get-Service SplunkForwarder -ErrorAction SilentlyContinue)) {
     Write-Host "[*] Installing Universal Forwarder -> $IndexerAddress"
@@ -44,7 +48,7 @@ if (-not (Get-Service SplunkForwarder -ErrorAction SilentlyContinue)) {
 # Deploy the inputs app
 $appDst = Join-Path $ufHome 'etc\apps\soclab_inputs'
 if (Test-Path $appDst) { Remove-Item $appDst -Recurse -Force }
-Copy-Item -Path (Join-Path $here 'soclab_inputs') -Destination $appDst -Recurse
+Copy-Item -Path $InputsApp -Destination $appDst -Recurse
 Write-Host "[+] Inputs app copied to $appDst"
 
 # Make sure outputs point at splunk01 (in case the MSI property was skipped)
@@ -63,4 +67,4 @@ server = $IndexerAddress
 Restart-Service SplunkForwarder
 Start-Sleep -Seconds 5
 Get-Service SplunkForwarder | Format-Table Name, Status, StartType
-Write-Host '[+] Forwarder running. In Splunk: index=wineventlog OR index=sysmon host=win11-victim | stats count by source' -ForegroundColor Green
+Write-Host "[+] Forwarder running. In Splunk: index=wineventlog OR index=sysmon host=$($env:COMPUTERNAME.ToLower()) | stats count by source" -ForegroundColor Green

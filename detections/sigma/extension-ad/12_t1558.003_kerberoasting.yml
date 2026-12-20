@@ -4,7 +4,7 @@ status: experimental
 description: |
   A service ticket (4769) issued with RC4-HMAC encryption (0x17) for a normal user
   service account. Kerberoasting tools ask for RC4 because it is much faster to crack.
-  Runs on the domain controller (dc01). Test: from Kali, impacket-GetUserSPNs soclab.local/labuser -request -dc-ip 10.10.10.5
+  Runs on the domain controller (dc01). Test: see docs/detection-tests.md (test AD-2).
 references:
   - https://attack.mitre.org/techniques/T1558/003/
 author: Younes Djellikh

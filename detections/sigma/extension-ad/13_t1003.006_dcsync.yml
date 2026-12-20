@@ -4,8 +4,8 @@ status: experimental
 description: |
   Event 4662 on the domain controller showing the "Replicating Directory Changes" rights
   used by an account that is not a domain controller computer account.
-  Requires "Audit Directory Service Access" on dc01. Test: from Kali,
-  impacket-secretsdump soclab.local/domainadmin@10.10.10.5 -just-dc-user krbtgt
+  Requires "Audit Directory Service Access" and the domain-root SACL on dc01.
+  Test: see docs/detection-tests.md (test AD-3).
 references:
   - https://attack.mitre.org/techniques/T1003/006/
 author: Younes Djellikh

@@ -68,12 +68,19 @@ See [`setup/kali/attack_chain.sh`](../setup/kali/attack_chain.sh) and fill in
 [`reports/incident-001.md`](../reports/incident-001.md).
 
 ## 7. Extension: Active Directory (dc01)
-1. Windows Server 2022 evaluation, 10.10.10.5, promote to a new forest `soclab.local`.
-2. Point win11-victim DNS to 10.10.10.5 and join the domain.
-3. On dc01 enable, in addition to the victim policy: *Kerberos Authentication Service*,
-   *Kerberos Service Ticket Operations* (`{0CCE9242-...}`, `{0CCE9240-...}`) and *Directory Service Access*
-   (`{0CCE923B-...}`), plus a SACL on the domain root for "Replicating Directory Changes" (DCSync, 4662).
-4. Install the UF on dc01 with the same inputs app (change `host` in `inputs.conf`).
-5. Create a service account with an SPN for Kerberoasting:
-   `setspn -A HTTP/web01.soclab.local soclab\svc_web`
-6. Run the attacks listed in `detections/splunk/extension-ad/*.spl`.
+Copy `setup/dc01` and `setup/win11-victim` into the VM (for example to `C:\soclab`) and run, elevated:
+
+1. `dc01\01_Promote-DC.ps1`: static IP 10.10.10.5, AD DS + DNS, new forest `soclab.local` (restarts).
+2. `win11-victim\01_Set-AuditPolicy.ps1` and `win11-victim\02_Enable-PowerShellLogging.ps1`: the same
+   baseline audit and PowerShell logging as the victim.
+3. `dc01\02_Configure-DC.ps1 -SprayPassword ... -ServicePassword ... -AdminPassword ...` (lab-only values):
+   adds *Kerberos Authentication Service*, *Kerberos Service Ticket Operations*, *Directory Service Access*
+   and *Directory Service Changes* auditing, the SACL on the domain root for the replication rights
+   (DCSync, 4662), OU `Lab` with 16 users, `svc_web` with SPN `HTTP/web01.soclab.local`, and `it_admin`
+   (Domain Admins).
+4. `win11-victim\03_Install-Sysmon.ps1`.
+5. `win11-victim\04_Install-UniversalForwarder.ps1 -MsiPath <uf.msi> -InputsApp C:\soclab\dc01\soclab_inputs`:
+   same inputs as the victim, `host = dc01`.
+6. Check in Splunk: `(index=wineventlog OR index=sysmon) host=dc01 | stats count by source`.
+7. Optional: point win11-victim DNS to 10.10.10.5 and join the domain.
+8. Tests and what to look for in Splunk: [detection-tests.md](detection-tests.md).
