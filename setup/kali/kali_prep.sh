@@ -23,6 +23,12 @@ for h in 10.10.10.10 10.10.10.20; do
   if ping -c1 -W2 "$h" >/dev/null; then echo "[+] $h reachable"; else echo "[!] $h not answering ping (win11 may block ICMP)"; fi
 done
 
+# Kerberos tools need the domain name, not just the DC IP.
+if ! grep -q 'soclab.local' /etc/hosts; then
+  echo '10.10.10.5 soclab.local dc01.soclab.local DC01' >> /etc/hosts
+  echo "[*] added soclab.local -> 10.10.10.5 to /etc/hosts"
+fi
+
 if ! command -v nxc >/dev/null; then
   echo "[*] installing netexec"
   apt-get update -qq && apt-get install -y -qq netexec
@@ -32,8 +38,10 @@ nxc --version || true
 # An nxc database left by an older netexec version makes every command fail with
 # "Schema mismatch detected". Move it aside so nxc builds a new one.
 USER_HOME="$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)"
-DB="$USER_HOME/.nxc/workspaces/default/smb.db"
-if [ -f "$DB" ]; then
-  mv "$DB" "$DB.bak.$(date +%s)" && echo "[*] moved old nxc database aside ($DB.bak.*)"
-fi
+for db in smb.db ldap.db; do
+  DB="$USER_HOME/.nxc/workspaces/default/$db"
+  if [ -f "$DB" ]; then
+    mv "$DB" "$DB.bak.$(date +%s)" && echo "[*] moved old nxc database aside ($DB.bak.*)"
+  fi
+done
 echo "[+] Kali ready on $IP"

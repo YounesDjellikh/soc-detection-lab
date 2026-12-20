@@ -1,8 +1,9 @@
 # Detection tests: what each test validates and what to look for
 
 This page lists which detection each lab test is meant to prove, and what Splunk should show
-when it works. It holds no attack commands: the tests are run by hand from Kali (10.10.10.30)
-against the lab only, and the evidence is then checked here.
+when it works. The commands live in [attacks/README.md](../attacks/README.md) (endpoint tests,
+Atomic Red Team) and [attacks/ad-extension.md](../attacks/ad-extension.md) (AD tests from Kali);
+the evidence is then checked here.
 
 Before any test, confirm the source is reporting:
 
@@ -30,7 +31,12 @@ If dc01 is missing, check the `SplunkForwarder` service on dc01 and that splunk0
 
 ## Active Directory detections (dc01)
 
+All three AD tests were run against dc01 on 20 December 2026; the results are in
+[`reports/incident-002.md`](../reports/incident-002.md).
+
 ### AD-1 Password spraying -> detection 11 (T1110.003)
+
+Commands: [attacks/ad-extension.md](../attacks/ad-extension.md#ad-1-password-spraying---detection-11-t1110003).
 
 - **Expected alert:** one `src_ip` (10.10.10.30) with `distinct_accounts` of 10 or more in one 15-minute bucket.
 - **Raw events:** 4625 (NTLM logons, `IpAddress` = Kali) and/or 4771 (Kerberos pre-authentication
@@ -44,6 +50,8 @@ If dc01 is missing, check the `SplunkForwarder` service on dc01 and that splunk0
 
 ### AD-2 Kerberoasting -> detection 12 (T1558.003)
 
+Commands: [attacks/ad-extension.md](../attacks/ad-extension.md#ad-2-kerberoasting---detection-12-t1558003).
+
 - **Expected alert:** a row for the requesting user with `services` containing `svc_web`,
   `TicketEncryptionType` 0x17 (RC4).
 - **Raw events:** 4769 on dc01 with `ServiceName=svc_web`, `TicketEncryptionType=0x17`,
@@ -55,6 +63,8 @@ If dc01 is missing, check the `SplunkForwarder` service on dc01 and that splunk0
   user is worth adding.
 
 ### AD-3 DCSync -> detection 13 (T1003.006)
+
+Commands: [attacks/ad-extension.md](../attacks/ad-extension.md#ad-3-dcsync---detection-13-t1003006).
 
 - **Expected alert:** `SubjectUserName=it_admin` (not a computer account ending in `$`), with a count of
   4662 events.

@@ -5,7 +5,7 @@ description: |
   Event 4662 on the domain controller showing the "Replicating Directory Changes" rights
   used by an account that is not a domain controller computer account.
   Requires "Audit Directory Service Access" and the domain-root SACL on dc01.
-  Test: see docs/detection-tests.md (test AD-3).
+  Test: see attacks/ad-extension.md (AD-3); expected hit in docs/detection-tests.md.
 references:
   - https://attack.mitre.org/techniques/T1003/006/
 author: Younes Djellikh

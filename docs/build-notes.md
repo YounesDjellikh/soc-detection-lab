@@ -42,6 +42,8 @@ and re-apply the LSA change if you want full dump evidence.
 | Problem | Cause | Fix |
 |---------|-------|-----|
 | Every `nxc` command printed "Schema mismatch detected" and did nothing | A workspace database left by an older netexec version | `kali_prep.sh` moves `~/.nxc/workspaces/default/smb.db` aside; `attack_chain.sh` has a preflight check |
+| `nxc ldap --kerberoasting` printed "Schema mismatch detected" for the LDAP table | A stale `ldap.db` from an older netexec; the first fix only handled `smb.db` | `kali_prep.sh` and the AD preflight now move both `smb.db` and `ldap.db` aside |
+| `nxc ldap --kerberoasting` authenticated but could not request a ticket | Kali had no DNS record for `SOCLAB.LOCAL` | `kali_prep.sh` and the AD preflight add `10.10.10.5 soclab.local dc01.soclab.local DC01` to Kali's `/etc/hosts` (lab only) |
 | `nxc -x` fell back from WMI to atexec | The victim firewall blocks the dynamic RPC ports WMI needs | Fine for the scenario: atexec leaves 4698/4699 pairs with random task names, a useful detection idea (see INC-001 lessons) |
 | Chained commands failed with `SCHED_E_MALFORMEDXML` | atexec puts the command in task XML without escaping `&` | One command per `nxc -x` call |
 | `net user backup_adm <password> /add` hung and no account was created | For passwords longer than 14 characters `net user` asks a Y/N question; a remote command cannot answer | Throwaway password kept at 14 characters or fewer. Left as it happened in the INC-001 report |

@@ -19,7 +19,7 @@
 ## 1. Executive summary
 
 A host on the lab network (10.10.10.30) guessed the password of the local account `labuser` over SMB
-in 8 attempts and logged in. Because `labuser` was wrongly a local administrator, the attacker could run
+in 8 failed guesses and logged in. Because `labuser` was wrongly a local administrator, the attacker could run
 commands remotely: it ran reconnaissance, added a Run key and a SYSTEM scheduled task pointing at
 `C:\Users\Public\updater.exe`, downloaded that file from its own web server with `certutil`, dumped the
 memory of LSASS to steal credentials and finally cleared the Security log. Its attempt to create a
@@ -42,6 +42,29 @@ remove the evidence because events had already been forwarded. The host was rebu
 Screenshots: [brute force](../docs/screenshots/01_t1110.001_password_guessing.png),
 [incident timeline](../docs/screenshots/incident-001_timeline.png),
 and the per-detection screenshots in [`docs/screenshots`](../docs/screenshots).
+
+### 2.1 Triggering searches
+
+Each row above is a saved search in [`detections/splunk/`](../detections/splunk). These are the exact
+conditions that made them match on this run:
+
+| Rule | File | Match condition |
+|------|------|-----------------|
+| 01 Password guessing | [`01_t1110.001_password_guessing.spl`](../detections/splunk/01_t1110.001_password_guessing.spl) | `failed_logons >= 5` in one 5-minute bucket for `IpAddress=10.10.10.30`, with `successful_logons > 0` -> verdict `SUCCESSFUL` |
+| 10 Discovery burst | [`10_t1087_t1082_discovery_burst.spl`](../detections/splunk/10_t1087_t1082_discovery_burst.spl) | `distinct_tools >= 4` on win11-victim in 10 minutes (whoami, net, systeminfo, ipconfig, netstat) |
+| 04 Scheduled task | [`04_t1053.005_scheduled_task_created.spl`](../detections/splunk/04_t1053.005_scheduled_task_created.spl) | 4698 with a non-`\Microsoft\*` name, plus Sysmon 1 `schtasks /create`; the random 8-letter atexec tasks and `\MicrosoftEdgeUpdateCore` |
+| 05 Run key | [`05_t1547.001_run_key_persistence.spl`](../detections/splunk/05_t1547.001_run_key_persistence.spl) | Sysmon 13 under `...\CurrentVersion\Run`, `suspicious=yes` because the value points at `C:\Users\Public` |
+| 09 certutil download | [`09_t1105_certutil_download.spl`](../detections/splunk/09_t1105_certutil_download.spl) | Sysmon 1 `certutil` with `-urlcache` and `http://10.10.10.30:8080/updater.exe`; `confirmed_network=no` (no Sysmon 3) |
+| 07 LSASS access | [`07_t1003.001_lsass_access.spl`](../detections/splunk/07_t1003.001_lsass_access.spl) | Sysmon 10 `TargetImage=*\\lsass.exe` with `GrantedAccess=0x1fffff`, Sysmon 1 `comsvcs` `MiniDump`, Sysmon 11 `l.dmp` -> 3 evidence types, `critical` |
+| 08 Log cleared | [`08_t1685.005_event_log_cleared.spl`](../detections/splunk/08_t1685.005_event_log_cleared.spl) | Security 1102 plus Sysmon 1 `wevtutil cl Security` |
+
+Two detections in the library did **not** fire, and both are true negatives:
+
+- **02 local account created** - no 4720 exists because `net user backup_adm ... /add` hung on the
+  password prompt and never created the account. The attempt is visible only in the Sysmon 1 command
+  line (section 3), which is why section 9 proposes a rule for `net user ... /add`.
+- **06 new service** - netexec fell back to atexec (scheduled tasks), not a service, so no 7045 was
+  generated on this run.
 
 ## 3. Timeline
 
@@ -111,6 +134,10 @@ same actor and the same IOCs, so it is treated as part of this incident.
 Navigator layer: open `coverage/soc-detection-lab-layer.json` in
 <https://mitre-attack.github.io/attack-navigator/> and highlight the rows above.
 
+No dedicated rule covers T1046 (the ANONYMOUS LOGON scan), T1078.003 (the successful logon itself) or
+T1036.004 (the masquerading task and Run-key names). They are in the timeline, but they are only
+alerted indirectly through the techniques that follow them; section 9 lists the follow-ups.
+
 ## 6. Scope and impact
 - One host affected. No lateral movement seen: the only other lab host, splunk01, has no entry for
   10.10.10.30 in its auth log, and the attacker's commands never reached out to other hosts.
@@ -119,7 +146,7 @@ Navigator layer: open `coverage/soc-detection-lab-layer.json` in
 - The payload `updater.exe` was a harmless 20-byte text file in this lab; in a real case it would go to
   malware analysis before closure.
 
-## 7. Containment, eradication, recovery
+## 7. Response actions: containment, eradication, recovery
 
 | Step | Action | Done |
 |------|--------|------|
@@ -140,7 +167,7 @@ Navigator layer: open `coverage/soc-detection-lab-layer.json` in
 
 | Finding | Improvement | Owner |
 |---------|-------------|-------|
-| Weak password guessed in 8 attempts, under the lockout threshold of 10 | Password policy and MFA for remote access; lower lockout threshold to 5 | IT |
+| Weak password guessed after 8 failed attempts, under the lockout threshold of 10 | Password policy and MFA for remote access; lower lockout threshold to 5 | IT |
 | Standard user had local admin | Remove local admin, use LAPS for the built-in admin | IT |
 | LSASS readable by admin processes | Keep LSA Protection (RunAsPPL) on, add Credential Guard. With the 25H2 default the dump fails | IT |
 | Log clearing only harmless because of forwarding | Keep central logging; alert on 1102 immediately; watch forwarder health | SOC |
@@ -149,6 +176,17 @@ Navigator layer: open `coverage/soc-detection-lab-layer.json` in
 | netexec's ANONYMOUS LOGON null sessions (4624) counted as successful logons in detection 01, so even a failed brute force would have been marked SUCCESSFUL | Fixed: detection 01 now excludes `ANONYMOUS LOGON` | SOC |
 
 ## 10. Evidence
-Screenshots in [`docs/screenshots/`](../docs/screenshots): `incident-001_timeline.png` and
-`01_...` to `11_...`. Splunk searches used are in `detections/splunk/`. The attacker-side log is
-`attack_chain_<timestamp>.log` on Kali (not committed).
+
+| Evidence | Location | Status |
+|----------|----------|--------|
+| Attack timeline | [`docs/screenshots/incident-001_timeline.png`](../docs/screenshots/incident-001_timeline.png) | captured |
+| Detection output 01-10 | [`docs/screenshots/`](../docs/screenshots) (`NN_<technique>_*.png`) | captured |
+| Dashboard after the chain | [`docs/screenshots/11_dashboard_soc_lab_overview.png`](../docs/screenshots/11_dashboard_soc_lab_overview.png) | captured |
+| Raw 4625/4624 events for `labuser` | Splunk export | placeholder: `docs/screenshots/inc-001_raw_logons.png` (to capture) |
+| LSASS dump file | `C:\Users\Public\l.dmp` | size recorded (83,216,374 bytes); SHA256 not captured |
+| Payload file | `C:\Users\Public\updater.exe` | SHA256 recorded (section 4); file not committed |
+| Kali attacker transcript | `attack_chain_<timestamp>.log` on Kali | not committed: it contains the lab password |
+| Splunk searches used | [`detections/splunk/`](../detections/splunk) | committed |
+
+Screenshots are checked for real hostnames, usernames and passwords before they go in
+`docs/screenshots` (see [build-notes.md](../docs/build-notes.md#privacy)).

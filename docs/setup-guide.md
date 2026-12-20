@@ -63,9 +63,11 @@ installers in `C:\Users\ynsdj\Downloads\soclab\`.
 3. Import the dashboard: Dashboards > Create New Dashboard > Classic > Source, paste
    `dashboards/soc_lab_overview.xml`.
 
-## 6. Full incident (incident-001)
-See [`setup/kali/attack_chain.sh`](../setup/kali/attack_chain.sh) and fill in
-[`reports/incident-001.md`](../reports/incident-001.md).
+## 6. Full incidents
+- Endpoint chain (incident-001): see [`setup/kali/attack_chain.sh`](../setup/kali/attack_chain.sh) and
+  [`reports/incident-001.md`](../reports/incident-001.md).
+- AD extension (incident-002): see [`attacks/ad-extension.md`](../attacks/ad-extension.md) and
+  [`reports/incident-002.md`](../reports/incident-002.md).
 
 ## 7. Extension: Active Directory (dc01)
 Copy `setup/dc01` and `setup/win11-victim` into the VM (for example to `C:\soclab`) and run, elevated:
@@ -83,4 +85,5 @@ Copy `setup/dc01` and `setup/win11-victim` into the VM (for example to `C:\socla
    same inputs as the victim, `host = dc01`.
 6. Check in Splunk: `(index=wineventlog OR index=sysmon) host=dc01 | stats count by source`.
 7. Optional: point win11-victim DNS to 10.10.10.5 and join the domain.
-8. Tests and what to look for in Splunk: [detection-tests.md](detection-tests.md).
+8. Tests and what to look for in Splunk: [detection-tests.md](detection-tests.md). Kali commands for
+   the three AD tests: [attacks/ad-extension.md](../attacks/ad-extension.md).

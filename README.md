@@ -45,7 +45,8 @@ why it is built this way: [docs/design-decisions.md](docs/design-decisions.md)
 
 **Active Directory extension** (dc01): password spraying [T1110.003](detections/splunk/extension-ad/11_t1110.003_password_spraying.spl),
 Kerberoasting [T1558.003](detections/splunk/extension-ad/12_t1558.003_kerberoasting.spl),
-DCSync [T1003.006](detections/splunk/extension-ad/13_t1003.006_dcsync.spl).
+DCSync [T1003.006](detections/splunk/extension-ad/13_t1003.006_dcsync.spl). The Kali commands and the
+expected Splunk hit for each are in [attacks/ad-extension.md](attacks/ad-extension.md).
 
 Every detection documents its ATT&CK ID, data source, logic, false positives and the exact test that triggers it.
 All 10 were tested against logs from real attack runs on 18 December 2026; screenshots of each one firing are in
@@ -93,6 +94,10 @@ suspicious PowerShell, persistence (tasks, Run keys, services), LSASS access, di
 (brute force → login → discovery → persistence → credential dump → log cleared), investigated end to end
 in Splunk with timeline, IOCs, ATT&CK mapping, containment and lessons learned.
 
+[`reports/incident-002.md`](reports/incident-002.md): the Active Directory extension against dc01
+(password spraying → Kerberoasting → DCSync), with all three AD detections firing and the resulting
+domain-compromise findings.
+
 ## Repository layout
 
 ```text
@@ -103,14 +108,14 @@ soc-detection-lab/
 │   ├── splunk01/         Splunk install script, indexes, receiver, netplan
 │   ├── win11-victim/     audit policy, PowerShell logging, Sysmon, forwarder, checks, attack prep
 │   └── kali/             brute force and full attack chain scripts
-├── attacks/              Atomic Red Team runbook and per-technique commands
+├── attacks/              Atomic Red Team runbook, AD extension commands
 ├── detections/
 │   ├── splunk/           one .spl search per technique (+ extension-ad/)
 │   └── sigma/            Sigma rules per technique (+ extension-ad/)
 ├── pipelines/            pySigma pipeline for this lab's indexes and sources
 ├── dashboards/           Splunk dashboard XML
 ├── coverage/             ATT&CK Navigator layer
-├── reports/              incident-001.md
+├── reports/              incident-001.md, incident-002.md
 ├── scripts/              CI helpers (checks, Navigator layer, Sigma conversion)
 └── .github/workflows/    Sigma validation and conversion
 ```

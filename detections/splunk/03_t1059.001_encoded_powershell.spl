@@ -14,8 +14,8 @@ Sigma:           detections/sigma/03_t1059.001_encoded_powershell.yml, 03b_t1059
 index=sysmon source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1
     (Image="*\\powershell.exe" OR Image="*\\pwsh.exe" OR OriginalFileName IN ("PowerShell.EXE", "pwsh.dll"))
     NOT ParentImage="*\\VBoxService.exe"
-| regex CommandLine="(?i)\s[-/–](e|ec|en[a-z]*)\s+[A-Za-z0-9+/=]{16,}"
-| rex field=CommandLine "(?i)\s[-/–]e\w*\s+(?<encoded_payload>[A-Za-z0-9+/=]{16,})"
+| regex CommandLine="(?i)\s[-/\x{2013}](e|ec|en[a-z]*)\s+[A-Za-z0-9+/=]{16,}"
+| rex field=CommandLine "(?i)\s[-/\x{2013}]e\w*\s+(?<encoded_payload>[A-Za-z0-9+/=]{16,})"
 | eval detection="encoded command line", evidence=CommandLine
 | fields _time Computer User ParentImage Image detection evidence encoded_payload
 | append
