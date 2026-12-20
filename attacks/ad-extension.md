@@ -12,6 +12,8 @@ this page is the command side.
 | Check | Command / action |
 |-------|------------------|
 | dc01 answers SMB | `nxc smb 10.10.10.5` |
+| Kali resolves the domain | `getent hosts soclab.local` returns `10.10.10.5`. If not, add `10.10.10.5 soclab.local dc01.soclab.local DC01` to `/etc/hosts` (lab-only; Kerberoasting needs `SOCLAB.LOCAL:88`) |
+| netexec database is fresh | If `nxc` prints `Schema mismatch detected`, move `~/.nxc/workspaces/default/smb.db` and `ldap.db` aside (or rerun `kali_prep.sh`) |
 | dc01 is forwarding | `(index=wineventlog OR index=sysmon) host=dc01 earliest=-15m \| stats count by source` in Splunk |
 | Domain is configured | `02_Configure-DC.ps1` has run: OU `Lab`, `j.walker`, `svc_web` (SPN `HTTP/web01.soclab.local`), `it_admin` in Domain Admins, DC audit policy and the domain-root SACL |
 | Snapshot | Shut down, snapshot `clean-baseline`, start again (never take a live snapshot of splunk01) |
@@ -148,6 +150,8 @@ index=wineventlog host=dc01 EventCode=4769
 - `svc_web` has no SPN: `setspn -L svc_web` on dc01 (the setup script adds
   `HTTP/web01.soclab.local`).
 - Kerberos Service Ticket Operations auditing is off on dc01.
+- `getent hosts soclab.local` does not return `10.10.10.5`: the KDC name cannot be resolved, so no
+  4769 is generated. Add the hosts entry from the preflight table.
 
 Optional offline crack (proves the ticket is crackable; not needed for the detection):
 

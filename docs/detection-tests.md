@@ -31,6 +31,9 @@ If dc01 is missing, check the `SplunkForwarder` service on dc01 and that splunk0
 
 ## Active Directory detections (dc01)
 
+All three AD tests were run against dc01 on 20 December 2026; the results are in
+[`reports/incident-002.md`](../reports/incident-002.md).
+
 ### AD-1 Password spraying -> detection 11 (T1110.003)
 
 Commands: [attacks/ad-extension.md](../attacks/ad-extension.md#ad-1-password-spraying---detection-11-t1110003).

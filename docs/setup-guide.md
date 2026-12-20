@@ -63,9 +63,11 @@ installers in `C:\Users\ynsdj\Downloads\soclab\`.
 3. Import the dashboard: Dashboards > Create New Dashboard > Classic > Source, paste
    `dashboards/soc_lab_overview.xml`.
 
-## 6. Full incident (incident-001)
-See [`setup/kali/attack_chain.sh`](../setup/kali/attack_chain.sh) and fill in
-[`reports/incident-001.md`](../reports/incident-001.md).
+## 6. Full incidents
+- Endpoint chain (incident-001): see [`setup/kali/attack_chain.sh`](../setup/kali/attack_chain.sh) and
+  [`reports/incident-001.md`](../reports/incident-001.md).
+- AD extension (incident-002): see [`attacks/ad-extension.md`](../attacks/ad-extension.md) and
+  [`reports/incident-002.md`](../reports/incident-002.md).
 
 ## 7. Extension: Active Directory (dc01)
 Copy `setup/dc01` and `setup/win11-victim` into the VM (for example to `C:\soclab`) and run, elevated:

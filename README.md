@@ -94,6 +94,10 @@ suspicious PowerShell, persistence (tasks, Run keys, services), LSASS access, di
 (brute force → login → discovery → persistence → credential dump → log cleared), investigated end to end
 in Splunk with timeline, IOCs, ATT&CK mapping, containment and lessons learned.
 
+[`reports/incident-002.md`](reports/incident-002.md): the Active Directory extension against dc01
+(password spraying → Kerberoasting → DCSync), with all three AD detections firing and the resulting
+domain-compromise findings.
+
 ## Repository layout
 
 ```text
@@ -111,7 +115,7 @@ soc-detection-lab/
 ├── pipelines/            pySigma pipeline for this lab's indexes and sources
 ├── dashboards/           Splunk dashboard XML
 ├── coverage/             ATT&CK Navigator layer
-├── reports/              incident-001.md
+├── reports/              incident-001.md, incident-002.md
 ├── scripts/              CI helpers (checks, Navigator layer, Sigma conversion)
 └── .github/workflows/    Sigma validation and conversion
 ```
