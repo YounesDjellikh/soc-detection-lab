@@ -35,6 +35,7 @@ detection:
       - '\route.exe'
       - '\cmdkey.exe'
       - '\wmic.exe'
+      - '\reg.exe'
   condition: selection
 falsepositives:
   - Admins and helpdesk staff troubleshooting

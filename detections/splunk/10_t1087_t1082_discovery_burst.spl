@@ -14,7 +14,7 @@ Sigma:           detections/sigma/10_t1087_t1082_discovery_burst.yml
 index=sysmon source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" EventCode=1
     Image IN ("*\\whoami.exe", "*\\net.exe", "*\\net1.exe", "*\\systeminfo.exe", "*\\hostname.exe",
               "*\\ipconfig.exe", "*\\quser.exe", "*\\query.exe", "*\\tasklist.exe", "*\\netstat.exe",
-              "*\\nltest.exe", "*\\arp.exe", "*\\route.exe", "*\\cmdkey.exe", "*\\wmic.exe")
+              "*\\nltest.exe", "*\\arp.exe", "*\\route.exe", "*\\cmdkey.exe", "*\\wmic.exe", "*\\reg.exe")
 | rex field=Image "(?<tool>[^\\\\]+)$"
 | eval tool=lower(tool)
 | bin _time span=10m

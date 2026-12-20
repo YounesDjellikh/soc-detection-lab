@@ -4,7 +4,7 @@ ATT&CK:          T1558.003 Steal or Forge Kerberos Tickets: Kerberoasting
 Data source:     index=wineventlog Security 4769 on dc01 ("Audit Kerberos Service Ticket Operations")
 Logic:           RC4 (0x17) tickets for user service accounts; several SPNs from one account in a short time is the strongest signal.
 False positives: legacy apps that only support RC4.
-Test:            see docs/detection-tests.md (test AD-2)
+Test:            see attacks/ad-extension.md (AD-2); expected hit in docs/detection-tests.md
 ```
 index=wineventlog source="XmlWinEventLog:Security" EventCode=4769 TicketEncryptionType="0x17" Status="0x0"
     NOT ServiceName="*$" NOT ServiceName="krbtgt"
