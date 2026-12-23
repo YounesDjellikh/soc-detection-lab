@@ -1,5 +1,7 @@
 # SOC Detection Lab
 
+![SOC Detection Lab: 13 MITRE ATT&CK detections in Splunk, tested on real attacks](docs/banner.png)
+
 [![Detections CI](https://github.com/YounesDjellikh/soc-detection-lab/actions/workflows/detections.yml/badge.svg)](https://github.com/YounesDjellikh/soc-detection-lab/actions/workflows/detections.yml)
 ![Splunk](https://img.shields.io/badge/SIEM-Splunk-000000)
 ![Sysmon](https://img.shields.io/badge/telemetry-Sysmon-0078D4)
@@ -10,6 +12,16 @@ A home attack-and-defend lab. Real attack techniques are run against a Windows 1
 are collected in **Splunk**, and every technique gets a working detection mapped to
 **MITRE ATT&CK**, written both as a Splunk search and as a portable **Sigma** rule that is
 validated and converted automatically in **GitHub Actions**.
+
+## At a glance
+
+| | |
+|---|---|
+| **Detections** | 13 mapped to MITRE ATT&CK (10 endpoint + 3 Active Directory), each as Splunk SPL and Sigma |
+| **Tested** | all 13 fired on real attack runs from Kali, with a screenshot of each in [docs/screenshots](docs/screenshots) |
+| **Investigations** | 2 full incident reports with timelines, IOCs and lessons learned ([INC-001](reports/incident-001.md), [INC-002](reports/incident-002.md)) |
+| **Detection-as-code** | every push lints, validates and converts the Sigma rules in GitHub Actions |
+| **Attack chains** | brute force → admin account → encoded PowerShell → persistence → LSASS dump → log cleared; password spray → Kerberoasting → DCSync |
 
 > All attacks run only inside an isolated VirtualBox NAT network (10.10.10.0/24).
 > No real passwords, keys or personal data are used anywhere in the lab or this repository.
@@ -45,10 +57,11 @@ why it is built this way: [docs/design-decisions.md](docs/design-decisions.md)
 
 **Active Directory extension** (dc01): password spraying [T1110.003](detections/splunk/extension-ad/11_t1110.003_password_spraying.spl),
 Kerberoasting [T1558.003](detections/splunk/extension-ad/12_t1558.003_kerberoasting.spl),
-DCSync [T1003.006](detections/splunk/extension-ad/13_t1003.006_dcsync.spl).
+DCSync [T1003.006](detections/splunk/extension-ad/13_t1003.006_dcsync.spl). The Kali commands and the
+expected Splunk hit for each are in [attacks/ad-extension.md](attacks/ad-extension.md).
 
 Every detection documents its ATT&CK ID, data source, logic, false positives and the exact test that triggers it.
-All 10 were tested against logs from real attack runs on 18 December 2026; screenshots of each one firing are in
+All 13 were tested against logs from real attack runs (the 10 endpoint detections on 18 December 2026, the 3 AD detections on 20 December 2026); screenshots of each one firing are in
 [docs/screenshots](docs/screenshots), and the problems met and tuning done are in [docs/build-notes.md](docs/build-notes.md).
 How each attack is run: [attacks/README.md](attacks/README.md).
 
@@ -93,6 +106,10 @@ suspicious PowerShell, persistence (tasks, Run keys, services), LSASS access, di
 (brute force → login → discovery → persistence → credential dump → log cleared), investigated end to end
 in Splunk with timeline, IOCs, ATT&CK mapping, containment and lessons learned.
 
+[`reports/incident-002.md`](reports/incident-002.md): the Active Directory extension against dc01
+(password spraying → Kerberoasting → DCSync), with all three AD detections firing and the resulting
+domain-compromise findings.
+
 ## Repository layout
 
 ```text
@@ -103,14 +120,14 @@ soc-detection-lab/
 │   ├── splunk01/         Splunk install script, indexes, receiver, netplan
 │   ├── win11-victim/     audit policy, PowerShell logging, Sysmon, forwarder, checks, attack prep
 │   └── kali/             brute force and full attack chain scripts
-├── attacks/              Atomic Red Team runbook and per-technique commands
+├── attacks/              Atomic Red Team runbook, AD extension commands
 ├── detections/
 │   ├── splunk/           one .spl search per technique (+ extension-ad/)
 │   └── sigma/            Sigma rules per technique (+ extension-ad/)
 ├── pipelines/            pySigma pipeline for this lab's indexes and sources
 ├── dashboards/           Splunk dashboard XML
 ├── coverage/             ATT&CK Navigator layer
-├── reports/              incident-001.md
+├── reports/              incident-001.md, incident-002.md
 ├── scripts/              CI helpers (checks, Navigator layer, Sigma conversion)
 └── .github/workflows/    Sigma validation and conversion
 ```
